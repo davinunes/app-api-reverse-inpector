@@ -58,7 +58,8 @@ export const useSessionStore = create<SessionStoreState & SessionStoreActions>()
 
     removeSession: (sessionId: string) => {
       set((state) => {
-        const { [sessionId]: removed, ...newSessions } = state.sessions;
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { [sessionId]: _removed, ...newSessions } = state.sessions;
         const newSummaries = state.sessionSummaries.filter((s) => s.id !== sessionId);
         return { sessions: newSessions, sessionSummaries: newSummaries };
       });

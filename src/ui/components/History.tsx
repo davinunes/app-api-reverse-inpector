@@ -5,12 +5,15 @@ import { formatBytes, formatDuration, formatTimestamp } from '../../core/utils/f
 import type { SessionSummary } from '../../core/models';
 
 interface HistoryProps {
+  onLoadSession: (sessionId: string) => void;
   onDeleteSession: (sessionId: string) => void;
   onRenameSession: (sessionId: string, newName: string) => void;
 }
 
 export const History: React.FC<HistoryProps> = ({ 
-  onDeleteSession 
+  onLoadSession,
+  onDeleteSession,
+  onRenameSession
 }) => {
   const summaries = useSessionStore(getSessionSummaries);
   const isLoading = useSessionStore(isLoadingSessions);
@@ -28,10 +31,14 @@ export const History: React.FC<HistoryProps> = ({
 
   const handleSaveEdit = (sessionId: string) => {
     if (editName.trim()) {
-      SessionService.renameSession(sessionId, editName.trim());
+      onRenameSession(sessionId, editName.trim());
     }
     setEditingId(null);
     setEditName('');
+  };
+
+  const handleLoadSession = (sessionId: string) => {
+    onLoadSession(sessionId);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent, sessionId: string) => {
@@ -45,7 +52,7 @@ export const History: React.FC<HistoryProps> = ({
 
   const confirmDelete = (sessionId: string) => {
     if (window.confirm('Tem certeza que deseja excluir esta sessão?')) {
-      SessionService.deleteSession(sessionId);
+      onDeleteSession(sessionId);
     }
   };
 
@@ -100,7 +107,7 @@ export const History: React.FC<HistoryProps> = ({
               <div style={styles.actions}>
                 <button
                   style={styles.actionButton}
-                  onClick={() => SessionService.loadSessions()}
+                  onClick={() => handleLoadSession(session.id)}
                   title="Carregar sessão"
                 >
                   📂

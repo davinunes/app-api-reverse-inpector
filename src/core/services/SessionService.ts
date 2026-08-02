@@ -98,7 +98,8 @@ export class SessionService {
 
   static async deleteSession(sessionId: string): Promise<void> {
     const sessions = useSessionStore.getState().sessions;
-    const { [sessionId]: removed, ...newSessions } = sessions;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { [sessionId]: _removed, ...newSessions } = sessions;
     const newSummaries = useSessionStore.getState().sessionSummaries.filter((s: SessionSummary) => s.id !== sessionId);
     
     useSessionStore.setState({ 
@@ -141,7 +142,7 @@ export class SessionService {
     useSessionStore.getState().setActiveSession(sessionId);
   }
 
-  private static async persistSessions(sessions: Record<string, any>): Promise<void> {
+  private static async persistSessions(sessions: Record<string, Session>): Promise<void> {
     const sessionsArray = Object.values(sessions)
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, 100);

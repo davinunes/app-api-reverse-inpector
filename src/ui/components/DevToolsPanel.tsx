@@ -125,6 +125,10 @@ export const DevToolsPanel: React.FC = () => {
     sendCommand({ type: 'RenameSession', payload: { sessionId, name: newName } });
   }, []);
 
+  const handleLoadSession = useCallback((sessionId: string) => {
+    sendCommand({ type: 'LoadSession', payload: { sessionId } });
+  }, []);
+
   return (
     <div style={styles.container}>
       <Toolbar
@@ -224,6 +228,7 @@ export const DevToolsPanel: React.FC = () => {
         {activeTab === 'history' && (
           <div style={styles.fullPanel}>
             <History 
+              onLoadSession={handleLoadSession}
               onDeleteSession={handleDeleteSession}
               onRenameSession={handleRenameSession}
             />

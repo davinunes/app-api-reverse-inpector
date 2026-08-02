@@ -1,8 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useCaptureStore, getAllRequests } from '../../core/stores/CaptureStore';
-import { useSessionStore, getSessionSummaries } from '../../core/stores/SessionStore';
-import { formatDuration, formatTimestamp, formatBytes, getMethodColor } from '../../utils/format';
-import type { CapturedRequest } from '../../core/models';
 
 interface TimelineProps {
   onSelectRequest: (requestId: string) => void;
@@ -10,7 +7,7 @@ interface TimelineProps {
 }
 
 export const Timeline: React.FC<TimelineProps> = ({ onSelectRequest, selectedRequestId }) => {
-  const requests = useCaptureStore((state) => getAllRequests());
+  const requests = useCaptureStore(getAllRequests);
   const [timeRange, setTimeRange] = useState<{ start: number; end: number } | null>(null);
   const [groupBy, setGroupBy] = useState<'domain' | 'method' | 'status' | 'none'>('none');
   const [filterText, setFilterText] = useState('');
@@ -27,7 +24,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onSelectRequest, selectedReq
     } else {
       setTimeRange(null);
     }
-  }, [requests.length]);
+  }, [requests.length, requests]);
 
   const filteredRequests = requests.filter(req => {
     if (!filterText) return true;
@@ -38,10 +35,6 @@ export const Timeline: React.FC<TimelineProps> = ({ onSelectRequest, selectedReq
       String(req.response?.status ?? '').includes(search)
     );
   });
-
-  const groupedRequests = groupBy === 'none' 
-    ? [{ group: 'All', requests: filteredRequests }]
-    : groupRequests(filteredRequests, groupBy);
 
   const drawTimeline = useCallback(() => {
     const canvas = canvasRef.current;
@@ -99,13 +92,13 @@ export const Timeline: React.FC<TimelineProps> = ({ onSelectRequest, selectedReq
 
       // Bar background
       ctx.fillStyle = isSelected ? getMethodColor(req.method) : `${getMethodColor(req.method)}40`;
-      ctx.fillRect(x, y, barWidth, barHeight, 3);
+      ctx.fillRect(x, y, barWidth, barHeight);
 
       // Hover/selection indicator
       if (isHovered || isSelected) {
         ctx.strokeStyle = getMethodColor(req.method);
         ctx.lineWidth = 2;
-        ctx.strokeRect(x - 1, y - 1, barWidth + 2, barHeight + 2, 4);
+        ctx.strokeRect(x - 1, y - 1, barWidth + 2, barHeight + 2);
       }
 
       // Method label for wider bars
@@ -188,7 +181,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onSelectRequest, selectedReq
             onChange={(e) => setFilterText(e.target.value)}
             style={styles.filterInput}
           />
-          <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as any)} style={styles.select}>
+          <select value={groupBy} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setGroupBy(e.target.value)} style={styles.select}>
             <option value="none">Sem agrupamento</option>
             <option value="domain">Por domínio</option>
             <option value="method">Por método</option>
@@ -216,32 +209,27 @@ export const Timeline: React.FC<TimelineProps> = ({ onSelectRequest, selectedReq
   );
 };
 
-function groupRequests(requests: CapturedRequest[], groupBy: string) {
-  const groups = new Map<string, CapturedRequest[]>();
-  
-  for (const req of requests) {
-    let key: string;
-    switch (groupBy) {
-      case 'domain':
-        try { key = new URL(req.url).hostname; } catch { key = 'unknown'; }
-        break;
-      case 'method':
-        key = req.method;
-        break;
-      case 'status':
-        key = req.response ? String(req.response.status) : 'pending';
-        break;
-      default:
-        key = 'All';
-    }
-    
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(req);
-  }
-  
-  return Array.from(groups.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([group, requests]) => ({ group, requests }));
+function formatTimestamp(timestamp: number): string {
+  const date = new Date(timestamp);
+  return date.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  }) + `.${date.getMilliseconds().toString().padStart(3, '0')}`;
+}
+
+function getMethodColor(method: string): string {
+  const colors: Record<string, string> = {
+    GET: '#1a73e8',
+    POST: '#34a853',
+    PUT: '#fbbc04',
+    PATCH: '#f9ab00',
+    DELETE: '#ea4335',
+    OPTIONS: '#673ab7',
+    HEAD: '#607d8b'
+  };
+  return colors[method] || '#607d8b';
 }
 
 const styles: Record<string, React.CSSProperties> = {

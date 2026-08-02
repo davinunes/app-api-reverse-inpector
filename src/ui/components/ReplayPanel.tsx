@@ -1,7 +1,7 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { useCaptureStore, getAllRequests } from '../../core/stores/CaptureStore';
 import { replayEngine } from '../../core/services/ReplayEngine';
-import type { RequestId } from '../../core/models';
+import type { RequestId, HttpMethod, HttpHeaders } from '../../core/models';
 
 interface ReplayPanelProps {
   onClose: () => void;
@@ -13,22 +13,39 @@ interface ReplayProgress {
   currentRequest?: { id: string; method: string; url: string };
 }
 
+interface ReplayRequestData {
+  id: RequestId;
+  method: HttpMethod;
+  url: string;
+  headers: HttpHeaders;
+  body: string | null;
+}
+
+interface ReplayResponseData {
+  status: number;
+  duration: number;
+  statusText: string;
+  error?: string;
+}
+
 export const ReplayPanel: React.FC<ReplayPanelProps> = ({ onClose }) => {
-  const requests = useCaptureStore((state) => getAllRequests());
+  const requests = useCaptureStore(getAllRequests);
   const [isReplaying, setIsReplaying] = useState(false);
+  const isReplayingRef = useRef(isReplaying);
+  isReplayingRef.current = isReplaying;
   const [progress, setProgress] = useState<ReplayProgress>({ current: 0, total: 0 });
-  const [results, setResults] = useState<Record<string, any>>({});
+  const [results, setResults] = useState<Record<string, ReplayResponseData>>({});
   const [delay, setDelay] = useState(100);
   const [showResults, setShowResults] = useState(false);
 
   const handleStartReplay = useCallback(async () => {
-    if (isReplaying || requests.length === 0) return;
+    if (isReplayingRef.current || requests.length === 0) return;
     
     setIsReplaying(true);
     setProgress({ current: 0, total: requests.length });
     setResults({});
     
-    const requestData = requests.map(req => ({
+    const requestData: ReplayRequestData[] = requests.map(req => ({
       id: req.id,
       method: req.method,
       url: req.url,
@@ -40,10 +57,10 @@ export const ReplayPanel: React.FC<ReplayPanelProps> = ({ onClose }) => {
       delayBetweenRequests: delay,
       followRedirects: true,
       timeout: 30000,
-      onProgress: (current: number, total: number, request: any) => {
+      onProgress: (current: number, total: number, request: ReplayRequestData) => {
         setProgress({ current, total, currentRequest: { id: request.id, method: request.method, url: request.url } });
       },
-      onRequestComplete: (request: any, response: any) => {
+      onRequestComplete: (request: ReplayRequestData, response: { status: number; duration: number; statusText: string }) => {
         setResults(prev => ({
           ...prev,
           [request.id]: {
@@ -53,13 +70,14 @@ export const ReplayPanel: React.FC<ReplayPanelProps> = ({ onClose }) => {
           }
         }));
       },
-      onError: (request: any, error: Error) => {
+      onError: (request: ReplayRequestData, error: Error) => {
         setResults(prev => ({
           ...prev,
           [request.id]: {
             status: 0,
             error: error.message,
-            duration: 0
+            duration: 0,
+            statusText: 'Error'
           }
         }));
       }
@@ -78,7 +96,7 @@ export const ReplayPanel: React.FC<ReplayPanelProps> = ({ onClose }) => {
     setIsReplaying(false);
   }, []);
 
-  const getStatusColor = (status: number) => {
+  const getStatusColor = (status: number): string => {
     if (status === 0) return '#ea4335';
     if (status >= 200 && status < 300) return '#34a853';
     if (status >= 300 && status < 400) return '#fbbc04';
@@ -178,7 +196,7 @@ export const ReplayPanel: React.FC<ReplayPanelProps> = ({ onClose }) => {
                 <div style={styles.colStatus}>Status</div>
                 <div style={styles.colDuration}>Duração</div>
               </div>
-{requests.map(req => {
+              {requests.map(req => {
                 const result = results[req.id];
                 
                 const statusCell = result ? (
@@ -193,7 +211,7 @@ export const ReplayPanel: React.FC<ReplayPanelProps> = ({ onClose }) => {
                     </span>
                     {result.error && (
                       <span style={styles.error} title={result.error}>
-                        ?
+                        ⚠
                       </span>
                     )}
                   </>
@@ -246,15 +264,6 @@ function getMethodColor(method: string): string {
     HEAD: '#607d8b'
   };
   return colors[method] || '#607d8b';
-}
-
-function getStatusColor(status: number): string {
-  if (status === 0) return '#ea4335';
-  if (status >= 200 && status < 300) return '#34a853';
-  if (status >= 300 && status < 400) return '#fbbc04';
-  if (status >= 400 && status < 500) return '#ea4335';
-  if (status >= 500) return '#ea4335';
-  return '#80868b';
 }
 
 const styles: Record<string, React.CSSProperties> = {

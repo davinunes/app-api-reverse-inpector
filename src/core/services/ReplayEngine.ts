@@ -1,12 +1,12 @@
-import type { CapturedRequest, RequestId, HttpMethod, HttpHeaders } from '../models';
+import type { RequestId, HttpMethod, HttpHeaders } from '../models';
 
 export interface ReplayOptions {
   delayBetweenRequests?: number; // ms
   followRedirects?: boolean;
   timeout?: number;
-  onProgress?: (current: number, total: number, request: CapturedRequest) => void;
-  onRequestComplete?: (request: CapturedRequest, response: ReplayResponse) => void;
-  onError?: (request: CapturedRequest, error: Error) => void;
+  onProgress?: (current: number, total: number, request: ReplayRequest) => void;
+  onRequestComplete?: (request: ReplayRequest, response: ReplayResponse) => void;
+  onError?: (request: ReplayRequest, error: Error) => void;
 }
 
 export interface ReplayResponse {
@@ -18,18 +18,20 @@ export interface ReplayResponse {
   fromCache: boolean;
 }
 
+export interface ReplayRequest {
+  id: RequestId;
+  method: HttpMethod;
+  url: string;
+  headers: HttpHeaders;
+  body: string | null;
+}
+
 export class ReplayEngine {
   private abortController: AbortController | null = null;
   private isRunning = false;
 
   async replayRequests(
-    requests: ReadonlyArray<{
-      id: RequestId;
-      method: HttpMethod;
-      url: string;
-      headers: HttpHeaders;
-      body: string | null;
-    }>,
+    requests: ReadonlyArray<ReplayRequest>,
     options: ReplayOptions = {}
   ): Promise<ReplayResponse[]> {
     this.abortController = new AbortController();
@@ -54,7 +56,7 @@ export class ReplayEngine {
       const request = requests[i];
       
       if (onProgress) {
-        onProgress(i, requests.length, request as any);
+        onProgress(i, requests.length, request);
       }
 
       try {
@@ -65,14 +67,14 @@ export class ReplayEngine {
         });
 
         if (onRequestComplete) {
-          onRequestComplete(request as any, response);
+          onRequestComplete(request, response);
         }
 
         results.push(response);
       } catch (error) {
         const err = error instanceof Error ? error : new Error(String(error));
         if (onError) {
-          onError(request as any, err);
+          onError(request, err);
         }
         
         // Add error result
