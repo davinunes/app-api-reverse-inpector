@@ -1,6 +1,8 @@
 import type { RequestId, CapturedRequest, WorkspaceItemId, WorkspaceItem } from '../models';
+import type { Session, SessionSummary } from '../models';
 
 export type { RequestId, WorkspaceItemId, CapturedRequest, WorkspaceItem } from '../models';
+export type { Session, SessionSummary } from '../models';
 
 export type CaptureStatus = 'idle' | 'attaching' | 'capturing' | 'paused' | 'stopping' | 'stopped';
 
@@ -15,6 +17,13 @@ export interface WorkspaceStoreState {
   readonly items: Readonly<Record<WorkspaceItemId, WorkspaceItem>>;
   readonly itemIds: readonly WorkspaceItemId[];
   readonly isExporting: boolean;
+}
+
+export interface SessionStoreState {
+  readonly sessions: Readonly<Record<string, Session>>;
+  sessionSummaries: SessionSummary[];
+  readonly activeSessionId: string | null;
+  readonly isLoading: boolean;
 }
 
 export type InspectorTab = 'overview' | 'request' | 'response' | 'schema' | 'export-preview' | 'raw';

@@ -2,6 +2,7 @@ import type { AppCommand } from '../commands/CommandContracts';
 import { eventDispatcher } from '../events/EventDispatcher';
 import { captureService } from '../services/CaptureService';
 import { workspaceService } from '../services/WorkspaceService';
+import { SessionService } from '../services/SessionService';
 
 type CommandHandler<C extends AppCommand> = (command: C) => void;
 
@@ -87,6 +88,18 @@ function setupCommandHandlers(): void {
 
   commandBus.registerHandler('UpdateSettings', () => {
     eventDispatcher.dispatch({ type: 'SettingsUpdated' });
+  });
+
+  commandBus.registerHandler('LoadSession', async (cmd) => {
+    await SessionService.loadSessionToCapture(cmd.payload.sessionId);
+  });
+
+  commandBus.registerHandler('DeleteSession', async (cmd) => {
+    await SessionService.deleteSession(cmd.payload.sessionId);
+  });
+
+  commandBus.registerHandler('RenameSession', async (cmd) => {
+    await SessionService.renameSession(cmd.payload.sessionId, cmd.payload.name);
   });
 }
 

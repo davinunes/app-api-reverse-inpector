@@ -7,6 +7,9 @@ import { Toolbar } from './Toolbar';
 import { RequestList } from './RequestList';
 import { WorkspaceView } from './WorkspaceView';
 import { Inspector } from './inspector';
+import { Timeline } from './Timeline';
+import { History } from './History';
+import { ReplayPanel } from './ReplayPanel';
 import type { RequestId, WorkspaceItemId } from '../../core/models';
 
 export const DevToolsPanel: React.FC = () => {
@@ -14,6 +17,7 @@ export const DevToolsPanel: React.FC = () => {
   const [selectedRequestId, setSelectedRequestId] = useState<RequestId | null>(null);
   const [splitRatio, setSplitRatio] = useState(0.65);
   const [inspectorRatio, setInspectorRatio] = useState(0.5);
+  const [activeTab, setActiveTab] = useState<'capture' | 'timeline' | 'history' | 'replay'>('capture');
   const splitRef = useRef<HTMLDivElement>(null);
   const inspectorSplitRef = useRef<HTMLDivElement>(null);
 
@@ -36,8 +40,6 @@ export const DevToolsPanel: React.FC = () => {
   }, [requests.length, selectedRequestId]);
 
   const handleStartCapture = useCallback(() => {
-    // In a real extension, this would get the current tab ID
-    // For now, we'll use a placeholder - the background script handles actual tab attachment
     sendCommand({ type: 'StartCapture' });
   }, []);
 
@@ -115,6 +117,14 @@ export const DevToolsPanel: React.FC = () => {
     document.addEventListener('mouseup', handleMouseUp);
   }, []);
 
+  const handleDeleteSession = useCallback((sessionId: string) => {
+    sendCommand({ type: 'DeleteSession', payload: { sessionId } });
+  }, []);
+
+  const handleRenameSession = useCallback((sessionId: string, newName: string) => {
+    sendCommand({ type: 'RenameSession', payload: { sessionId, name: newName } });
+  }, []);
+
   return (
     <div style={styles.container}>
       <Toolbar
@@ -125,50 +135,106 @@ export const DevToolsPanel: React.FC = () => {
         onClearSession={handleClearSession}
         requestCount={requestCount}
       />
+      <div style={styles.tabBar}>
+        <button 
+          style={{ ...styles.tab, ...(activeTab === 'capture' ? styles.activeTab : {}) }}
+          onClick={() => setActiveTab('capture')}
+        >
+          📡 Captura
+        </button>
+        <button 
+          style={{ ...styles.tab, ...(activeTab === 'timeline' ? styles.activeTab : {}) }}
+          onClick={() => setActiveTab('timeline')}
+        >
+          📊 Timeline
+        </button>
+        <button 
+          style={{ ...styles.tab, ...(activeTab === 'history' ? styles.activeTab : {}) }}
+          onClick={() => setActiveTab('history')}
+        >
+          📁 Histórico
+        </button>
+        <button 
+          style={{ ...styles.tab, ...(activeTab === 'replay' ? styles.activeTab : {}) }}
+          onClick={() => setActiveTab('replay')}
+        >
+          ▶ Replay
+        </button>
+      </div>
       <div style={styles.mainArea} ref={splitRef}>
-        <div style={{ ...styles.leftPanel, flex: `${splitRatio}` }}>
-          <RequestList
-            requests={requests}
-            selectedRequestId={selectedRequestId}
-            onSelectRequest={handleSelectRequest}
-            onAddToWorkspace={handleAddToWorkspace}
-            filterText={filterText}
-            onFilterChange={setFilterText}
-          />
-        </div>
-        <div
-          style={styles.splitter}
-          onMouseDown={handleSplitDrag}
-          title="Arraste para redimensionar"
-        />
-        <div style={{ ...styles.rightPanel, flex: `${1 - splitRatio}` }} ref={inspectorSplitRef}>
-          {isInspectorOpen ? (
-            <div style={styles.inspectorArea}>
-              <Inspector onClose={() => sendCommand({ type: 'CloseInspector' })} />
-              <div
-                style={styles.inspectorSplitter}
-                onMouseDown={handleInspectorSplitDrag}
-                title="Arraste para redimensionar"
-              />
-              <WorkspaceView
-                style={{ flex: `${1 - inspectorRatio}` }}
-                items={workspaceItems}
-                onRemoveItem={handleRemoveFromWorkspace}
-                onRenameItem={handleRenameWorkspaceItem}
-                onReorder={handleReorderWorkspace}
-                getRequestData={getRequestData}
+        {activeTab === 'capture' && (
+          <>
+            <div style={{ ...styles.leftPanel, flex: `${splitRatio}` }}>
+              <RequestList
+                requests={requests}
+                selectedRequestId={selectedRequestId}
+                onSelectRequest={handleSelectRequest}
+                onAddToWorkspace={handleAddToWorkspace}
+                filterText={filterText}
+                onFilterChange={setFilterText}
               />
             </div>
-          ) : (
-            <WorkspaceView
-              items={workspaceItems}
-              onRemoveItem={handleRemoveFromWorkspace}
-              onRenameItem={handleRenameWorkspaceItem}
-              onReorder={handleReorderWorkspace}
-              getRequestData={getRequestData}
+            <div
+              style={styles.splitter}
+              onMouseDown={handleSplitDrag}
+              title="Arraste para redimensionar"
             />
-          )}
-        </div>
+            <div style={{ ...styles.rightPanel, flex: `${1 - splitRatio}` }} ref={inspectorSplitRef}>
+              {isInspectorOpen ? (
+                <>
+                  <div style={styles.inspectorArea}>
+                    <Inspector onClose={() => sendCommand({ type: 'CloseInspector' })} />
+                    <div
+                      style={styles.inspectorSplitter}
+                      onMouseDown={handleInspectorSplitDrag}
+                      title="Arraste para redimensionar"
+                    />
+                    <WorkspaceView
+                      style={{ flex: `${1 - inspectorRatio}` }}
+                      items={workspaceItems}
+                      onRemoveItem={handleRemoveFromWorkspace}
+                      onRenameItem={handleRenameWorkspaceItem}
+                      onReorder={handleReorderWorkspace}
+                      getRequestData={getRequestData}
+                    />
+                  </div>
+                </>
+              ) : (
+                <WorkspaceView
+                  items={workspaceItems}
+                  onRemoveItem={handleRemoveFromWorkspace}
+                  onRenameItem={handleRenameWorkspaceItem}
+                  onReorder={handleReorderWorkspace}
+                  getRequestData={getRequestData}
+                />
+              )}
+            </div>
+          </>
+        )}
+        
+        {activeTab === 'timeline' && (
+          <div style={styles.fullPanel}>
+            <Timeline 
+              onSelectRequest={handleSelectRequest}
+              selectedRequestId={selectedRequestId}
+            />
+          </div>
+        )}
+        
+        {activeTab === 'history' && (
+          <div style={styles.fullPanel}>
+            <History 
+              onDeleteSession={handleDeleteSession}
+              onRenameSession={handleRenameSession}
+            />
+          </div>
+        )}
+        
+        {activeTab === 'replay' && (
+          <div style={styles.fullPanel}>
+            <ReplayPanel onClose={() => setActiveTab('capture')} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -224,5 +290,34 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  tabBar: {
+    display: 'flex',
+    backgroundColor: '#f8f9fa',
+    borderBottom: '1px solid #e0e0e0',
+    padding: '0 8px'
+  },
+  tab: {
+    padding: '10px 16px',
+    border: 'none',
+    backgroundColor: 'transparent',
+    fontSize: '13px',
+    fontWeight: 500,
+    color: '#5f6368',
+    cursor: 'pointer',
+    borderBottom: '2px solid transparent',
+    transition: 'color 0.1s, border-color 0.1s',
+    whiteSpace: 'nowrap'
+  },
+  activeTab: {
+    color: '#1a73e8',
+    borderBottomColor: '#1a73e8'
+  },
+  fullPanel: {
+    display: 'flex',
+    flexDirection: 'column',
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden'
   }
 };

@@ -19,4 +19,8 @@ export type AppCommand =
 
   | { type: 'ExportWorkspace'; payload: { format: 'markdown' | 'json' | 'curl' | 'openapi' } }
 
-  | { type: 'UpdateSettings'; payload: Partial<SettingsStoreState> };
+  | { type: 'UpdateSettings'; payload: Partial<SettingsStoreState> }
+
+  | { type: 'LoadSession'; payload: { sessionId: string } }
+  | { type: 'DeleteSession'; payload: { sessionId: string } }
+  | { type: 'RenameSession'; payload: { sessionId: string; name: string } };
