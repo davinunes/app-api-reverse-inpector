@@ -1,37 +1,52 @@
-import { vi } from 'vitest';
+const createMockFn = <T extends (...args: unknown[]) => unknown>(implementation?: T) => {
+  const mockFn = (...args: unknown[]) => {
+    if (implementation) {
+      return implementation(...args);
+    }
+    return undefined;
+  };
+  (mockFn as any).mockResolvedValue = (value: unknown) => {
+    const fn = (...args: unknown[]) => Promise.resolve(value);
+    (fn as any).mockResolvedValue = (v: unknown) => createMockFn().mockResolvedValue(v);
+    return fn;
+  };
+  (mockFn as any).mockImplementation = (impl: T) => createMockFn(impl);
+  return mockFn as T & { mockResolvedValue: (value: unknown) => T; mockImplementation: (impl: T) => T };
+};
 
 Object.defineProperty(global, 'chrome', {
   value: {
     debugger: {
-      attach: vi.fn().mockResolvedValue(undefined),
-      detach: vi.fn().mockResolvedValue(undefined),
-      sendCommand: vi.fn().mockResolvedValue(undefined),
+      attach: createMockFn().mockResolvedValue(undefined),
+      detach: createMockFn().mockResolvedValue(undefined),
+      sendCommand: createMockFn().mockResolvedValue(undefined),
       onEvent: {
-        addListener: vi.fn(),
-        removeListener: vi.fn()
+        addListener: createMockFn(),
+        removeListener: createMockFn()
       }
     },
     runtime: {
       onMessage: {
-        addListener: vi.fn()
+        addListener: createMockFn()
       }
     },
     tabs: {
       onRemoved: {
-        addListener: vi.fn()
+        addListener: createMockFn()
       }
     },
     storage: {
       local: {
-        get: vi.fn().mockResolvedValue({}),
-        set: vi.fn().mockResolvedValue(undefined)
+        get: createMockFn().mockResolvedValue({}),
+        set: createMockFn().mockResolvedValue(undefined)
       }
     },
     downloads: {
-      download: vi.fn().mockResolvedValue(undefined)
+      download: createMockFn().mockResolvedValue(undefined)
     }
   },
-  writable: true
+  writable: true,
+  configurable: true
 });
 
 vi.mock('zustand', () => ({
