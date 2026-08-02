@@ -2,7 +2,7 @@ import type { IExporter, ExportResult } from './ExportService';
 import type { CapturedRequest } from '../models';
 import type { SettingsStoreState, WorkspaceStoreState, CaptureStoreState } from '../stores/StoreContracts';
 import type { SanitizerService } from '../sanitizer/SanitizerService';
-import { sanitizeHeadersForExport, escapeForShell, buildQueryString } from './ExportService';
+import { sanitizeHeadersForExport, escapeForShell, buildQueryString } from './ExportHelpers';
 
 export class CurlExporter implements IExporter {
   readonly formatName = 'curl';

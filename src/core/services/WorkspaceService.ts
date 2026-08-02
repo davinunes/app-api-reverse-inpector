@@ -5,6 +5,14 @@ import { useCaptureStore } from '../stores/CaptureStore';
 import { generateId } from '../utils/id';
 import type { IWorkspaceService } from './ServiceContracts';
 
+/**
+ * Executes workspace-related commands against the WorkspaceStore.
+ *
+ * Responsibilities:
+ * - Add captured requests to the workspace as documentation items.
+ * - Remove, rename and reorder workspace items.
+ * - Clear the entire workspace.
+ */
 export class WorkspaceService implements IWorkspaceService {
   execute(
     command: Extract<AppCommand, { type: 'AddRequestToWorkspace' | 'RemoveFromWorkspace' | 'RenameWorkspaceItem' | 'ReorderWorkspace' | 'ClearWorkspace' }>

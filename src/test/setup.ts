@@ -10,6 +10,16 @@ const mockChromeDebugger = {
   }
 };
 
+type StorageLocal = {
+  get: (keys?: string | string[] | Record<string, unknown> | null) => Promise<Record<string, unknown>>;
+  set: (items: Record<string, unknown>) => Promise<void>;
+};
+
+const mockStorageLocal: StorageLocal = {
+  get: vi.fn().mockResolvedValue({}),
+  set: vi.fn().mockResolvedValue(undefined)
+};
+
 Object.defineProperty(globalThis, 'chrome', {
   value: {
     debugger: mockChromeDebugger,
@@ -24,10 +34,7 @@ Object.defineProperty(globalThis, 'chrome', {
       }
     },
     storage: {
-      local: {
-        get: vi.fn().mockResolvedValue({}),
-        set: vi.fn().mockResolvedValue(undefined)
-      }
+      local: mockStorageLocal
     },
     downloads: {
       download: vi.fn().mockResolvedValue(undefined)

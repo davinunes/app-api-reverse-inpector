@@ -1,0 +1,156 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { SessionService } from './SessionService';
+import { useSessionStore, getSessionById } from '../stores/SessionStore';
+import { useCaptureStore } from '../stores/CaptureStore';
+import { useWorkspaceStore } from '../stores/WorkspaceStore';
+import { createMockRequest, createMockSession } from '../../test/factories';
+
+describe('SessionService', () => {
+  beforeEach(() => {
+    useSessionStore.setState({ sessions: {}, sessionSummaries: [], activeSessionId: null, isLoading: false });
+    useCaptureStore.setState({ status: 'idle', requests: {}, requestIds: [], totalSizeCaptured: 0 });
+    useWorkspaceStore.setState({ items: {}, itemIds: [], isExporting: false });
+    vi.clearAllMocks();
+  });
+
+  describe('loadSessions', () => {
+    it('should load sessions from storage into the store', async () => {
+      const storedSession = createMockSession();
+      const getMock = chrome.storage.local.get as ReturnType<typeof vi.fn>;
+      getMock.mockResolvedValue({ area_sessions: [storedSession] });
+
+      await SessionService.loadSessions();
+
+      expect(useSessionStore.getState().sessions[storedSession.id]).toEqual(storedSession);
+      expect(useSessionStore.getState().isLoading).toBe(false);
+    });
+
+    it('should handle empty storage', async () => {
+      const getMock = chrome.storage.local.get as ReturnType<typeof vi.fn>;
+      getMock.mockResolvedValue({});
+
+      await SessionService.loadSessions();
+
+      expect(Object.keys(useSessionStore.getState().sessions)).toHaveLength(0);
+      expect(useSessionStore.getState().isLoading).toBe(false);
+    });
+
+    it('should log an error if loading fails', async () => {
+      const getMock = chrome.storage.local.get as ReturnType<typeof vi.fn>;
+      getMock.mockRejectedValue(new Error('storage error'));
+
+      await SessionService.loadSessions();
+
+      expect(console.error).toHaveBeenCalled();
+      expect(useSessionStore.getState().isLoading).toBe(false);
+    });
+  });
+
+  describe('saveSession', () => {
+    it('should throw when there are no requests', async () => {
+      await expect(SessionService.saveSession('My session')).rejects.toThrow('No requests to save');
+    });
+
+    it('should create and persist a session from capture state', async () => {
+      const request = createMockRequest({ id: 'req-1' });
+      useCaptureStore.getState().addRequest(request);
+
+      const session = await SessionService.saveSession('My session');
+
+      expect(session.name).toBe('My session');
+      expect(session.totalRequests).toBe(1);
+      expect(session.totalSize).toBe(25);
+      expect(useSessionStore.getState().activeSessionId).toBe(session.id);
+      expect(chrome.storage.local.set).toHaveBeenCalled();
+    });
+
+    it('should compute total size including request and response sizes', async () => {
+      const request = createMockRequest({
+        id: 'req-1',
+        request: { headers: {}, body: 'body', mimeType: 'text/plain', size: 10 },
+        response: { status: 200, statusText: 'OK', headers: {}, body: 'resp', mimeType: 'text/plain', size: 5 }
+      });
+      useCaptureStore.getState().addRequest(request);
+
+      const session = await SessionService.saveSession('Sized');
+
+      expect(session.totalSize).toBe(15);
+    });
+
+    it('should include workspace item ids in the session', async () => {
+      useCaptureStore.getState().addRequest(createMockRequest({ id: 'req-1' }));
+      useWorkspaceStore.setState({
+        items: { 'ws-1': { id: 'ws-1', requestId: 'req-1', title: 'GET /users', order: 0 } },
+        itemIds: ['ws-1'],
+        isExporting: false
+      });
+
+      const session = await SessionService.saveSession('With workspace');
+
+      expect(session.workspaceItemIds).toEqual(['ws-1']);
+    });
+  });
+
+  describe('deleteSession', () => {
+    it('should remove the session and persist', async () => {
+      useSessionStore.getState().addSession(createMockSession());
+
+      await SessionService.deleteSession('session-1');
+
+      expect(getSessionById('session-1')).toBeUndefined();
+      expect(useSessionStore.getState().sessionSummaries).toHaveLength(0);
+      expect(chrome.storage.local.set).toHaveBeenCalled();
+    });
+  });
+
+  describe('renameSession', () => {
+    it('should rename a session and persist', async () => {
+      useSessionStore.getState().addSession(createMockSession());
+
+      await SessionService.renameSession('session-1', 'Renamed');
+
+      expect(getSessionById('session-1')?.name).toBe('Renamed');
+      expect(useSessionStore.getState().sessionSummaries[0].name).toBe('Renamed');
+      expect(chrome.storage.local.set).toHaveBeenCalled();
+    });
+
+    it('should do nothing for a missing session', async () => {
+      await SessionService.renameSession('missing', 'Renamed');
+
+      expect(chrome.storage.local.set).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('setActiveSession', () => {
+    it('should set the active session', async () => {
+      await SessionService.setActiveSession('session-1');
+      expect(useSessionStore.getState().activeSessionId).toBe('session-1');
+    });
+  });
+
+  describe('loadSessionToCapture', () => {
+    it('should clear capture and workspace then set active session', async () => {
+      useCaptureStore.getState().addRequest(createMockRequest({ id: 'req-1' }));
+      useWorkspaceStore.setState({
+        items: { 'ws-1': { id: 'ws-1', requestId: 'req-1', title: 'GET', order: 0 } },
+        itemIds: ['ws-1'],
+        isExporting: false
+      });
+      useSessionStore.getState().addSession(createMockSession());
+
+      await SessionService.loadSessionToCapture('session-1');
+
+      expect(useCaptureStore.getState().requestIds).toHaveLength(0);
+      expect(useWorkspaceStore.getState().itemIds).toHaveLength(0);
+      expect(useSessionStore.getState().activeSessionId).toBe('session-1');
+    });
+
+    it('should do nothing for a missing session', async () => {
+      useCaptureStore.getState().addRequest(createMockRequest({ id: 'req-1' }));
+
+      await SessionService.loadSessionToCapture('missing');
+
+      expect(useCaptureStore.getState().requestIds).toHaveLength(1);
+    });
+  });
+});

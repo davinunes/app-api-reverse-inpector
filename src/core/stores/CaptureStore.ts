@@ -10,6 +10,9 @@ interface CaptureStoreActions {
   clearSession: () => void;
 }
 
+/** Maximum number of captured requests kept in memory. Oldest requests are pruned (FIFO). */
+export const MAX_CAPTURED_REQUESTS = 1000;
+
 const initialState: CaptureStoreState = {
   status: 'idle',
   requests: {},
@@ -36,7 +39,20 @@ export const useCaptureStore = create<CaptureStoreState & CaptureStoreActions>()
       set((state) => {
         const newRequests = { ...state.requests, [request.id]: request };
         const newRequestIds = [...state.requestIds, request.id];
-        const newTotalSize = state.totalSizeCaptured + request.request.size + (request.response?.size ?? 0);
+        let newTotalSize = state.totalSizeCaptured + request.request.size + (request.response?.size ?? 0);
+
+        if (newRequestIds.length > MAX_CAPTURED_REQUESTS) {
+          const overflowCount = newRequestIds.length - MAX_CAPTURED_REQUESTS;
+          const evictedIds = newRequestIds.splice(0, overflowCount);
+          for (const id of evictedIds) {
+            const evicted = newRequests[id];
+            if (evicted) {
+              newTotalSize -= evicted.request.size + (evicted.response?.size ?? 0);
+            }
+            delete newRequests[id];
+          }
+        }
+
         return {
           requests: newRequests,
           requestIds: newRequestIds,

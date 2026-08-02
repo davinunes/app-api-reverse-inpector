@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useCaptureStore, getAllRequests, getCaptureStatus, getTotalSizeCaptured } from './CaptureStore';
+import { useCaptureStore, getAllRequests, getRequestById, getCaptureStatus, getTotalSizeCaptured } from './CaptureStore';
 import type { CapturedRequest, RequestId, HttpMethod } from '../models';
 
 const createMockRequest = (overrides: Partial<CapturedRequest> = {}): CapturedRequest => ({
@@ -131,6 +131,28 @@ describe('CaptureStore', () => {
       expect(getAllRequests()).toHaveLength(0);
       expect(getCaptureStatus()).toBe('idle');
       expect(getTotalSizeCaptured()).toBe(0);
+    });
+  });
+
+  describe('memory cap', () => {
+    it('should prune the oldest requests beyond the cap', () => {
+      for (let i = 0; i < 1010; i++) {
+        useCaptureStore.getState().addRequest(createMockRequest({ id: `req-${i}` as RequestId }));
+      }
+
+      expect(getAllRequests()).toHaveLength(1000);
+      expect(getRequestById('req-0' as RequestId)).toBeUndefined();
+      expect(getRequestById('req-9' as RequestId)).toBeUndefined();
+      expect(getRequestById('req-10' as RequestId)).toBeDefined();
+      expect(getRequestById('req-1009' as RequestId)).toBeDefined();
+    });
+
+    it('should subtract pruned sizes from totalSizeCaptured', () => {
+      for (let i = 0; i < 1010; i++) {
+        useCaptureStore.getState().addRequest(createMockRequest({ id: `req-${i}` as RequestId }));
+      }
+
+      expect(getTotalSizeCaptured()).toBe(1000 * 25);
     });
   });
 });

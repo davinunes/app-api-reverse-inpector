@@ -6,7 +6,13 @@ import { SessionService } from '../services/SessionService';
 
 type CommandHandler<C extends AppCommand> = (command: C) => void;
 
-class CommandBus {
+/**
+ * Routes application commands to their registered handlers.
+ *
+ * Handlers are registered by command type. Unknown commands produce a warning
+ * and exceptions thrown by handlers are contained and logged.
+ */
+export class CommandBus {
   private handlers: Map<AppCommand['type'], CommandHandler<AppCommand>> = new Map();
 
   registerHandler<T extends AppCommand['type']>(

@@ -43,6 +43,14 @@ export interface InspectorViewData {
   };
 }
 
+/**
+ * Builds read-only view models used by the Inspector UI.
+ *
+ * Responsibilities:
+ * - Derive overview, request, response and schema representations from a
+ *   captured request.
+ * - Extract path parameters and format JSON bodies for display.
+ */
 export class InspectorService {
   static generateOverview(request: CapturedRequest): OverviewData {
     return {

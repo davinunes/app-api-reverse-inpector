@@ -2,7 +2,13 @@ import type { AppEvent } from './EventContracts';
 
 type EventListener = (event: AppEvent) => void;
 
-class EventDispatcher {
+/**
+ * Simple pub/sub bus for domain events.
+ *
+ * Listeners are invoked in subscription order. A throwing listener does not
+ * prevent other listeners from receiving the event.
+ */
+export class EventDispatcher {
   private listeners: EventListener[] = [];
 
   subscribe(listener: EventListener): () => void {

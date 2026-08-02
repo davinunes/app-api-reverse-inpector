@@ -2,7 +2,7 @@ import type { IExporter, ExportResult } from './ExportService';
 import type { SchemaNode } from '../models';
 import type { SettingsStoreState, WorkspaceStoreState, CaptureStoreState } from '../stores/StoreContracts';
 import { SanitizerService } from '../sanitizer/SanitizerService';
-import { getWorkspaceItemsWithRequests, sanitizeHeadersForExport } from './ExportService';
+import { getWorkspaceItemsWithRequests, sanitizeHeadersForExport } from './ExportHelpers';
 import { formatBytes, formatDuration } from '../utils/format';
 
 export class MarkdownExporter implements IExporter {

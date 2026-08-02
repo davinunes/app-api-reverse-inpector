@@ -11,7 +11,21 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
-      exclude: ['node_modules/', 'src/test/', '**/*.d.ts', '**/*.config.*', 'dist/']
+      exclude: [
+        'node_modules/',
+        'src/test/',
+        'src/ui/',
+        '**/*.d.ts',
+        '**/*.config.*',
+        'dist/',
+        'src/**/index.ts'
+      ],
+      thresholds: {
+        statements: 80,
+        branches: 80,
+        functions: 80,
+        lines: 80
+      }
     }
   }
 });

@@ -6,6 +6,15 @@ import { useSessionStore } from '../stores/SessionStore';
 const STORAGE_KEY = 'area_sessions';
 const MAX_SESSIONS = 100;
 
+/**
+ * Persists and restores capture sessions using chrome.storage.local.
+ *
+ * Responsibilities:
+ * - Load the latest sessions into the SessionStore on startup.
+ * - Save the current capture+workspace as a named session.
+ * - Delete, rename and activate existing sessions.
+ * - Persist sessions (sorted, capped) back to storage.
+ */
 export class SessionService {
   static async loadSessions(): Promise<void> {
     useSessionStore.getState().setLoading(true);

@@ -26,6 +26,14 @@ export interface ReplayRequest {
   body: string | null;
 }
 
+/**
+ * Replays captured requests against their real endpoints.
+ *
+ * Responsibilities:
+ * - Execute a list of requests sequentially with configurable delay.
+ * - Support cancellation via AbortController and per-request timeout.
+ * - Report progress, per-request results and errors through callbacks.
+ */
 export class ReplayEngine {
   private abortController: AbortController | null = null;
   private isRunning = false;

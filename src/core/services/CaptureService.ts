@@ -15,6 +15,14 @@ interface PendingRequest {
   startTime: Timestamp;
 }
 
+/**
+ * Orchestrates HTTP capture for a target tab via the Chrome Debugger protocol.
+ *
+ * Responsibilities:
+ * - Attach/detach the debugger client to a tab and enable network events.
+ * - Accumulate request/response pairs and publish them to the CaptureStore.
+ * - Support pausing, stopping and clearing a capture session.
+ */
 export class CaptureService implements ICaptureService {
   private client: IDebuggerClient | null = null;
   private targetTabId: number | null = null;

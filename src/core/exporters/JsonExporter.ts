@@ -2,7 +2,7 @@ import type { IExporter, ExportResult } from './ExportService';
 import type { CapturedRequest } from '../models';
 import type { SettingsStoreState, WorkspaceStoreState, CaptureStoreState } from '../stores/StoreContracts';
 import { SanitizerService } from '../sanitizer/SanitizerService';
-import { getWorkspaceItemsWithRequests, sanitizeHeadersForExport } from './ExportService';
+import { getWorkspaceItemsWithRequests, sanitizeHeadersForExport } from './ExportHelpers';
 
 export class JsonExporter implements IExporter {
   readonly formatName = 'json';

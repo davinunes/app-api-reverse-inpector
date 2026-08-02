@@ -2,7 +2,7 @@ import type { IExporter, ExportResult } from './ExportService';
 import type { SchemaNode } from '../models';
 import type { SettingsStoreState, WorkspaceStoreState, CaptureStoreState } from '../stores/StoreContracts';
 import { SanitizerService } from '../sanitizer/SanitizerService';
-import { getWorkspaceItemsWithRequests } from './ExportService';
+import { getWorkspaceItemsWithRequests } from './ExportHelpers';
 
 export class OpenApiExporter implements IExporter {
   readonly formatName = 'openapi';

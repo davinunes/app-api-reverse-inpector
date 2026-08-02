@@ -2,6 +2,14 @@ import type { CapturedRequest } from '../models';
 import type { SchemaNode, SanitizedRequest } from '../schema/SchemaModels';
 import type { SettingsStoreState } from '../stores/StoreContracts';
 
+/**
+ * Sanitizes captured requests and infers structural schemas from JSON payloads.
+ *
+ * Responsibilities:
+ * - Redact sensitive headers based on configured settings and known patterns.
+ * - Infer SchemaNode trees from JSON request/response bodies.
+ * - Merge multiple schemas into a single representative structure.
+ */
 export class SanitizerService {
   private static readonly SENSITIVE_HEADER_PATTERNS = [
     /authorization/i,
