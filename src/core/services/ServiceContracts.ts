@@ -1,5 +1,6 @@
 import type { AppCommand } from '../commands/CommandContracts';
-import type { CapturedRequest, SanitizedRequest, Workspace, WorkspaceStoreState, CaptureStoreState, SettingsStoreState } from '../models';
+import type { CapturedRequest, SanitizedRequest, WorkspaceStoreState, CaptureStoreState, SettingsStoreState } from '../models';
+import type { InspectorTab, CaptureStatus } from '../stores/StoreContracts';
 
 export interface IWorkspaceService {
   execute(
@@ -12,6 +13,8 @@ export interface ICaptureService {
   stopCapture(): Promise<void>;
   pauseCapture(): Promise<void>;
   clearSession(): void;
+  getStatus(): CaptureStatus;
+  getTargetTabId(): number | null;
 }
 
 export interface ISanitizerService {
@@ -32,5 +35,5 @@ export interface IExportService {
 export interface IInspectorService {
   openInspector(requestId: string): void;
   closeInspector(): void;
-  changeTab(tab: import('../stores/StoreContracts').InspectorTab): void;
+  changeTab(tab: InspectorTab): void;
 }

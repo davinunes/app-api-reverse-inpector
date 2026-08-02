@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import type { CaptureStoreState, CaptureStatus, CapturedRequest, RequestId } from '../stores/StoreContracts';
 import { eventDispatcher } from '../events/EventDispatcher';
-import type { AppEvent } from '../events/EventContracts';
 
 interface CaptureStoreActions {
   setStatus: (status: CaptureStatus) => void;

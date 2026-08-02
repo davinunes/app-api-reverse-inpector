@@ -1,7 +1,8 @@
-import type { CapturedRequest, RequestId, RequestStatus, HttpMethod, HttpHeaders, NameValuePair, Timestamp } from '../models';
-import type { IDebuggerClient, NetworkRequestWillBeSentEvent, NetworkResponseReceivedEvent, NetworkLoadingFinishedEvent, NetworkLoadingFailedEvent } from '../infrastructure/chrome/DebuggerClient';
+import type { CapturedRequest, RequestId, HttpMethod, HttpHeaders, Timestamp } from '../models';
+import type { IDebuggerClient, NetworkRequestWillBeSentEvent, NetworkResponseReceivedEvent, NetworkLoadingFinishedEvent, NetworkLoadingFailedEvent, DebuggerEvent } from '../infrastructure/chrome/DebuggerClient';
 import { createDebuggerClient } from '../infrastructure/chrome/DebuggerClient';
 import { useCaptureStore } from '../stores/CaptureStore';
+import type { CaptureStatus } from '../stores/StoreContracts';
 
 interface PendingRequest {
   requestId: RequestId;
@@ -76,7 +77,15 @@ export class CaptureService implements ICaptureService {
     useCaptureStore.getState().clearSession();
   }
 
-  private handleDebuggerEvent(event: import('../infrastructure/chrome/DebuggerClient').DebuggerEvent): void {
+  getStatus(): CaptureStatus {
+    return useCaptureStore.getState().status;
+  }
+
+  getTargetTabId(): number | null {
+    return this.targetTabId;
+  }
+
+  private handleDebuggerEvent(event: DebuggerEvent): void {
     switch (event.type) {
       case 'Network.requestWillBeSent':
         this.handleRequestWillBeSent(event.params);
@@ -140,7 +149,7 @@ export class CaptureService implements ICaptureService {
     const endTime = Math.round(params.timestamp * 1000);
     const duration = endTime - pending.startTime;
 
-    let responseBody: string | null = null;
+    const responseBody: string | null = null;
     let responseSize = 0;
 
     if (response) {
@@ -224,6 +233,8 @@ export interface ICaptureService {
   stopCapture(): Promise<void>;
   pauseCapture(): Promise<void>;
   clearSession(): void;
+  getStatus(): CaptureStatus;
+  getTargetTabId(): number | null;
 }
 
 export const captureService = new CaptureService();

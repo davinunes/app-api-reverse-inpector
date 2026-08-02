@@ -1,4 +1,5 @@
 import type { RequestId, WorkspaceItemId, InspectorTab } from '../models';
+import type { SettingsStoreState } from '../stores/StoreContracts';
 
 export type AppCommand =
   | { type: 'StartCapture' }
@@ -18,4 +19,4 @@ export type AppCommand =
 
   | { type: 'ExportWorkspace'; payload: { format: 'markdown' | 'json' | 'curl' | 'openapi' } }
 
-  | { type: 'UpdateSettings'; payload: Partial<import('../stores/StoreContracts').SettingsStoreState> };
+  | { type: 'UpdateSettings'; payload: Partial<SettingsStoreState> };
