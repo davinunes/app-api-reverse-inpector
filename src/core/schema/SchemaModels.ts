@@ -1,0 +1,26 @@
+export type SchemaType =
+  | 'string'
+  | 'number'
+  | 'integer'
+  | 'boolean'
+  | 'null'
+  | 'object'
+  | 'array'
+  | 'unknown';
+
+export interface SchemaNode {
+  readonly type: SchemaType;
+  readonly isOptional?: boolean;
+
+  readonly properties?: Readonly<Record<string, SchemaNode>>;
+
+  readonly items?: SchemaNode;
+
+  readonly format?: 'uuid' | 'email' | 'date-time' | 'jwt';
+}
+
+export interface SanitizedRequest {
+  readonly requestSchema?: SchemaNode;
+  readonly responseSchema?: SchemaNode;
+  readonly sanitizedHeaders: Record<string, string>;
+}
