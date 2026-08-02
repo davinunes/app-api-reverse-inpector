@@ -1,6 +1,7 @@
 import type { AppCommand } from '../commands/CommandContracts';
-import type { CapturedRequest, SanitizedRequest, WorkspaceStoreState, CaptureStoreState, SettingsStoreState } from '../models';
-import type { InspectorTab, CaptureStatus } from '../stores/StoreContracts';
+import type { CapturedRequest } from '../models';
+import type { SanitizedRequest } from '../schema/SchemaModels';
+import type { WorkspaceStoreState, CaptureStoreState, SettingsStoreState, InspectorTab, CaptureStatus } from '../stores/StoreContracts';
 
 export interface IWorkspaceService {
   execute(

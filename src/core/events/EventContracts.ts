@@ -1,4 +1,5 @@
-import type { CapturedRequest, RequestId, WorkspaceItemId, WorkspaceItem, InspectorTab } from '../models';
+import type { CapturedRequest, RequestId, WorkspaceItemId, WorkspaceItem } from '../models';
+import type { InspectorTab } from '../stores/StoreContracts';
 
 export type AppEvent =
   | { type: 'CaptureStarted' }

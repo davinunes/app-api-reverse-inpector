@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { CaptureStoreState, CaptureStatus, CapturedRequest, RequestId } from '../stores/StoreContracts';
+import type { CaptureStoreState, CaptureStatus } from './StoreContracts';
+import type { CapturedRequest, RequestId } from '../models';
 import { eventDispatcher } from '../events/EventDispatcher';
 
 interface CaptureStoreActions {

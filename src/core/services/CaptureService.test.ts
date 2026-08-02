@@ -106,7 +106,7 @@ describe('CaptureService - Event Handling', () => {
       totalSizeCaptured: 0
     });
 
-    (chrome.debugger.onEvent.addListener as vi.Mock).mockImplementation((handler) => {
+    (chrome.debugger.onEvent.addListener as unknown as ReturnType<typeof vi.fn>).mockImplementation((handler) => {
       eventHandler = handler;
     });
   });

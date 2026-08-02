@@ -1,5 +1,5 @@
-import type { RequestId, WorkspaceItemId, InspectorTab } from '../models';
-import type { SettingsStoreState } from '../stores/StoreContracts';
+import type { RequestId, WorkspaceItemId } from '../models';
+import type { InspectorTab, SettingsStoreState } from '../stores/StoreContracts';
 
 export type AppCommand =
   | { type: 'StartCapture' }

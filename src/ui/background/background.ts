@@ -1,24 +1,24 @@
-import { captureService } from '../core/services/CaptureService';
+import { captureService } from '../../core/services/CaptureService';
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: { type: string; tab?: { id?: number } }, sender: chrome.runtime.MessageSender, sendResponse: (response: unknown) => void) => {
   if (message.type === 'START_CAPTURE' && sender.tab?.id) {
     captureService.startCapture(sender.tab.id)
       .then(() => sendResponse({ success: true }))
-      .catch((error) => sendResponse({ success: false, error: error.message }));
+      .catch((error: Error) => sendResponse({ success: false, error: error.message }));
     return true;
   }
 
   if (message.type === 'STOP_CAPTURE') {
     captureService.stopCapture()
       .then(() => sendResponse({ success: true }))
-      .catch((error) => sendResponse({ success: false, error: error.message }));
+      .catch((error: Error) => sendResponse({ success: false, error: error.message }));
     return true;
   }
 
   if (message.type === 'PAUSE_CAPTURE') {
     captureService.pauseCapture()
       .then(() => sendResponse({ success: true }))
-      .catch((error) => sendResponse({ success: false, error: error.message }));
+      .catch((error: Error) => sendResponse({ success: false, error: error.message }));
     return true;
   }
 
@@ -35,7 +35,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => {
+chrome.tabs.onRemoved.addListener((tabId: number) => {
   const state = captureService.getTargetTabId();
   if (state === tabId) {
     captureService.stopCapture();

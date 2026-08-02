@@ -10,7 +10,7 @@ const mockChromeDebugger = {
   }
 };
 
-Object.defineProperty(global, 'chrome', {
+Object.defineProperty(globalThis, 'chrome', {
   value: {
     debugger: mockChromeDebugger,
     runtime: {
