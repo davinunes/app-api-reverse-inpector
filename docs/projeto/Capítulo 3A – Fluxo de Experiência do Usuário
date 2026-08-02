@@ -1,0 +1,748 @@
+# Capítulo 3A – Fluxo de Experiência do Usuário (UX Flow)
+
+---
+
+# 3A.1 Objetivo
+
+Este capítulo define toda a experiência do usuário do MVP.
+
+Seu objetivo é garantir que qualquer implementação produza exatamente a mesma navegação, independentemente da tecnologia utilizada.
+
+Ao término deste capítulo deverá ser possível compreender completamente como o usuário interage com o AREA.
+
+---
+
+# 3A.2 Filosofia
+
+O AREA deve transmitir a sensação de um pequeno IDE para engenharia reversa.
+
+Ele não deve parecer um formulário.
+
+Não deve parecer um gerador de documentação.
+
+Também não deve parecer o painel Network do Chrome.
+
+A inspiração deverá vir de ferramentas como:
+
+- VSCode
+- IntelliJ IDEA
+- Postman
+- Insomnia
+
+Poucos elementos.
+
+Muito espaço para leitura.
+
+Interface limpa.
+
+---
+
+# 3A.3 Fluxo Principal
+
+O fluxo principal deverá possuir exatamente seis etapas.
+
+```
+Abrir extensão
+
+↓
+
+Selecionar aba
+
+↓
+
+Capturar
+
+↓
+
+Inspecionar
+
+↓
+
+Adicionar ao Workspace
+
+↓
+
+Exportar
+```
+
+Todo o produto gira em torno deste fluxo.
+
+---
+
+# 3A.4 Popup Inicial
+
+Ao clicar na extensão.
+
+```
++--------------------------------+
+
+ AREA
+
+-------------------------------
+
+Nenhuma captura ativa.
+
+[ Selecionar Aba ]
+
+-------------------------------
+
+Sessões Recentes
+
+(vazio)
+
+-------------------------------
+
+⚙ Configurações
+
++--------------------------------+
+```
+
+Caso exista apenas uma aba ativa, ela poderá ser sugerida automaticamente.
+
+---
+
+# 3A.5 Seleção da Aba
+
+Após clicar em "Selecionar Aba".
+
+```
++------------------------------------+
+
+Escolha uma aba
+
+○ Sistema ERP
+
+○ Swagger
+
+○ localhost:8080
+
+○ Produção
+
+○ Homologação
+
+-------------------------------
+
+[ Cancelar ]
+
+[ Iniciar Captura ]
+
++------------------------------------+
+```
+
+Após iniciar a captura.
+
+A tela principal será aberta.
+
+---
+
+# 3A.6 Tela Principal
+
+A tela principal é dividida em três regiões.
+
+```
++------------------------------------------------------------+
+
+Toolbar
+
+-------------------------------------------------------------
+
+Captured Requests
+
+-------------------------------------------------------------
+
+Inspector
+
+-------------------------------------------------------------
+
+Workspace
+
++------------------------------------------------------------+
+```
+
+Essas três regiões permanecem visíveis durante toda a sessão.
+
+---
+
+# 3A.7 Toolbar
+
+```
+AREA
+
+[ Capturando ]
+
+Filtro
+
+Pesquisar...
+
+Agrupar ▼
+
+Atualizar
+
+Limpar Sessão
+
+Configurações
+```
+
+A Toolbar nunca muda de posição.
+
+---
+
+# 3A.8 Captured Requests
+
+A lista ocupa aproximadamente 30% da largura.
+
+```
+GET
+
+/users
+
+200
+
+15 ms
+
+-----------------------
+
+POST
+
+/login
+
+200
+
+35 ms
+
+-----------------------
+
+GET
+
+/profile
+
+401
+
+8 ms
+```
+
+Cada linha representa uma Request.
+
+Nenhum checkbox será utilizado.
+
+---
+
+# 3A.9 Seleção
+
+A seleção funciona como um editor de código.
+
+Clique
+
+Seleciona.
+
+CTRL + Clique
+
+Multiseleção.
+
+SHIFT + Clique
+
+Intervalo.
+
+Duplo clique
+
+Abre Inspector.
+
+---
+
+# 3A.10 Agrupamento
+
+O agrupamento será um botão Toggle.
+
+Desligado.
+
+```
+Cronológico
+```
+
+Ligado.
+
+```
+GET
+
+POST
+
+PUT
+
+DELETE
+```
+
+Outros agrupamentos poderão ser adicionados futuramente.
+
+---
+
+# 3A.11 Busca
+
+Campo superior.
+
+```
+Pesquisar...
+
+users
+
+login
+
+pedido
+```
+
+A busca filtra imediatamente.
+
+Sem botão.
+
+---
+
+# 3A.12 Inspector
+
+Ao selecionar uma Request.
+
+```
++------------------------------------------------+
+
+GET /users/15
+
+------------------------------------------------
+
+Overview
+
+Request
+
+Response
+
+Schema
+
+Export Preview
+
+Raw
+
+------------------------------------------------
+
+Conteúdo
+
++------------------------------------------------+
+```
+
+O Inspector ocupa aproximadamente metade da tela.
+
+---
+
+# 3A.13 Aba Overview
+
+Mostra resumo.
+
+```
+Método
+
+GET
+
+Status
+
+200
+
+Tempo
+
+125 ms
+
+Mime
+
+application/json
+
+Tamanho
+
+12 KB
+```
+
+---
+
+# 3A.14 Aba Request
+
+Mostra.
+
+Headers.
+
+Query.
+
+Body.
+
+Tudo formatado.
+
+JSON dobrável.
+
+---
+
+# 3A.15 Aba Response
+
+Semelhante ao Request.
+
+Caso seja JSON.
+
+Editor formatado.
+
+Caso contrário.
+
+Texto bruto.
+
+---
+
+# 3A.16 Aba Schema
+
+A aba mais importante.
+
+Mostra apenas a estrutura.
+
+```
+{
+"id":"integer",
+
+"name":"string",
+
+"roles":[
+
+{
+
+"id":"integer"
+
+}
+
+]
+}
+```
+
+Nenhum dado real deverá aparecer.
+
+---
+
+# 3A.17 Aba Export Preview
+
+Mostra exatamente o que será exportado.
+
+```
+POST /login
+
+Request
+
+...
+
+Response
+
+...
+
+```
+
+Permite validar a documentação antes da exportação.
+
+---
+
+# 3A.18 Aba Raw
+
+Mostra exatamente o conteúdo recebido do navegador.
+
+Sem qualquer tratamento.
+
+---
+
+# 3A.19 Adicionar ao Workspace
+
+Dentro do Inspector.
+
+Botão.
+
+```
+Adicionar ao Workspace
+```
+
+Ao clicar.
+
+Um pequeno feedback.
+
+```
+✔ Adicionado
+```
+
+Nenhuma janela modal.
+
+---
+
+# 3A.20 Workspace
+
+O Workspace ocupa aproximadamente 20% da tela.
+
+```
+Workspace
+
+-------------------
+
+Autenticação
+
+POST /login
+
+-------------------
+
+Usuários
+
+GET /users
+
+-------------------
+
+Pedidos
+
+GET /orders
+```
+
+Inicialmente.
+
+Apenas lista.
+
+---
+
+# 3A.21 Reordenação
+
+O usuário poderá arrastar itens.
+
+```
+Drag
+
+↓
+
+Drop
+```
+
+A ordem será utilizada na exportação.
+
+---
+
+# 3A.22 Renomeação
+
+Clique duplo.
+
+```
+GET /users
+
+↓
+
+Usuários
+```
+
+Esse nome será utilizado na documentação.
+
+---
+
+# 3A.23 Remoção
+
+Cada item possui.
+
+```
+🗑
+```
+
+Remover do Workspace.
+
+A Request continua existindo.
+
+---
+
+# 3A.24 Exportação
+
+Botão superior.
+
+```
+Exportar
+```
+
+Abre pequeno diálogo.
+
+```
+Formato
+
+○ Markdown
+
+○ JSON
+
+○ cURL
+
+Destino
+
+Arquivo
+
+[ Exportar ]
+```
+
+Nada mais.
+
+---
+
+# 3A.25 Configurações
+
+Tela simples.
+
+```
+Tema
+
+○ Claro
+
+● Escuro
+
+Agrupar automaticamente
+
+☐
+
+Sanitizar JWT
+
+☑
+
+Ocultar Cookies
+
+☑
+
+Ocultar Authorization
+
+☑
+```
+
+---
+
+# 3A.26 Estados Vazios
+
+Sem captura.
+
+```
+Nenhuma captura iniciada.
+```
+
+Sem Requests.
+
+```
+Nenhuma chamada encontrada.
+```
+
+Workspace vazio.
+
+```
+Arraste uma Request para começar.
+```
+
+---
+
+# 3A.27 Estados de Erro
+
+Debugger indisponível.
+
+```
+Não foi possível conectar ao Chrome.
+```
+
+Permissão negada.
+
+```
+Permissão insuficiente.
+```
+
+Resposta muito grande.
+
+```
+Visualização resumida.
+```
+
+---
+
+# 3A.28 Feedback Visual
+
+Toda operação deve responder imediatamente.
+
+Adicionar.
+
+```
+✔
+```
+
+Exportar.
+
+```
+Exportado.
+```
+
+Erro.
+
+```
+Não foi possível exportar.
+```
+
+---
+
+# 3A.29 Atalhos
+
+CTRL+F
+
+Pesquisar.
+
+CTRL+E
+
+Exportar.
+
+CTRL+L
+
+Limpar Sessão.
+
+CTRL+G
+
+Alternar agrupamento.
+
+ESC
+
+Fechar Inspector.
+
+---
+
+# 3A.30 Fluxo Completo
+
+```
+Abrir extensão
+
+↓
+
+Selecionar aba
+
+↓
+
+Capturar
+
+↓
+
+Selecionar Request
+
+↓
+
+Inspector
+
+↓
+
+Adicionar ao Workspace
+
+↓
+
+Editar nome
+
+↓
+
+Reordenar
+
+↓
+
+Exportar
+```
+
+---
+
+# 3A.31 Critérios de Aceite
+
+A UX será considerada aprovada quando:
+
+- nenhuma operação exigir mais de dois cliques;
+- nenhuma janela bloquear o fluxo principal;
+- o Inspector permanecer sempre acessível;
+- o Workspace puder ser montado sem interromper a captura;
+- a exportação exigir apenas uma confirmação;
+- o usuário conseguir documentar uma API inteira sem abrir o DevTools do Chrome.
