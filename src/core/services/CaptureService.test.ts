@@ -24,8 +24,7 @@ describe('CaptureService', () => {
       expect(chrome.debugger.attach).toHaveBeenCalledWith({ tabId: 123 }, '1.3');
       expect(chrome.debugger.sendCommand).toHaveBeenCalledWith(
         { tabId: 123 },
-        'Network.enable',
-        undefined
+        'Network.enable'
       );
       expect(captureService.getStatus()).toBe('capturing');
     });

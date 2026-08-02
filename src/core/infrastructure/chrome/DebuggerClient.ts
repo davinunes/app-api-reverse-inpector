@@ -61,15 +61,20 @@ export interface IDebuggerClient {
 
 export function createDebuggerClient(): IDebuggerClient {
   const listeners: Array<(event: DebuggerEvent) => void> = [];
+  let currentTargetTabId: number | null = null;
 
   return {
     async attach(target: DebuggerTarget) {
+      currentTargetTabId = target.tabId;
       await chrome.debugger.attach({ tabId: target.tabId }, '1.3');
       await chrome.debugger.sendCommand({ tabId: target.tabId }, 'Network.enable');
     },
 
     async detach(target: DebuggerTarget) {
       await chrome.debugger.detach({ tabId: target.tabId });
+      if (currentTargetTabId === target.tabId) {
+        currentTargetTabId = null;
+      }
     },
 
     async sendCommand(target: DebuggerTarget, method: string, params?: Record<string, unknown>) {
@@ -80,7 +85,7 @@ export function createDebuggerClient(): IDebuggerClient {
       listeners.push(listener);
 
       const handler = (source: chrome.debugger.Debuggee, method: string, params: unknown) => {
-        if (source.tabId === target.tabId) {
+        if (currentTargetTabId !== null && source.tabId === currentTargetTabId) {
           const event = mapDebuggerEvent(method, params);
           if (event) {
             for (const l of listeners) {
