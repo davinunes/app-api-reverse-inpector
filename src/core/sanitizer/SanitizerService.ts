@@ -1,0 +1,231 @@
+import type { CapturedRequest } from '../models';
+import type { SchemaNode, SanitizedRequest } from '../schema/SchemaModels';
+import type { SettingsStoreState } from '../stores/StoreContracts';
+
+export class SanitizerService {
+  private static readonly SENSITIVE_HEADER_PATTERNS = [
+    /authorization/i,
+    /cookie/i,
+    /password/i,
+    /secret/i,
+    /token/i,
+    /api[_-]?key/i,
+    /access[_-]?token/i,
+    /refresh[_-]?token/i,
+    /auth[_-]?token/i,
+    /bearer/i,
+    /x[_-]?csrf[_-]?token/i,
+    /x[_-]?xsrf[_-]?token/i
+  ];
+
+  private static readonly FORMAT_REGEXES: Array<{ format: SchemaNode['format']; regex: RegExp }> = [
+    { format: 'jwt', regex: /^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]*$/ },
+    { format: 'uuid', regex: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i },
+    { format: 'date-time', regex: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z?$/ },
+    { format: 'date-time', regex: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?([+-]\d{2}:?\d{2})?$/ },
+    { format: 'email', regex: /^[^@\s]+@[^@\s]+\.[^@\s]+$/ },
+    { format: 'date', regex: /^\d{4}-\d{2}-\d{2}$/ }
+  ];
+
+  static sanitizeRequest(request: CapturedRequest, settings: SettingsStoreState): SanitizedRequest {
+    const sanitizedRequestHeaders = this.sanitizeHeaders(request.request.headers, settings);
+    const sanitizedResponseHeaders = this.sanitizeHeaders(request.response?.headers ?? {}, settings);
+    
+    let requestSchema: SchemaNode | undefined;
+    let responseSchema: SchemaNode | undefined;
+
+    if (request.request.body && request.request.mimeType?.includes('json')) {
+      try {
+        const parsed = JSON.parse(request.request.body);
+        requestSchema = this.inferSchema(parsed);
+      } catch {
+        // Invalid JSON, skip schema inference
+      }
+    }
+
+    if (request.response?.body && request.response.mimeType?.includes('json')) {
+      try {
+        const parsed = JSON.parse(request.response.body);
+        responseSchema = this.inferSchema(parsed);
+      } catch {
+        // Invalid JSON, skip schema inference
+      }
+    }
+
+    return {
+      requestSchema,
+      responseSchema,
+      sanitizedHeaders: { ...sanitizedRequestHeaders, ...sanitizedResponseHeaders }
+    };
+  }
+
+  static mergeSchemas(schemas: readonly SanitizedRequest[]): SanitizedRequest {
+    if (schemas.length === 0) {
+      return { sanitizedHeaders: {} };
+    }
+
+    if (schemas.length === 1) {
+      return schemas[0];
+    }
+
+    const mergedRequestSchema = schemas
+      .map(s => s.requestSchema)
+      .filter((s): s is SchemaNode => s !== undefined)
+      .reduce((acc, schema) => this.mergeSchemaNodes(acc, schema), schemas[0].requestSchema!);
+
+    const mergedResponseSchema = schemas
+      .map(s => s.responseSchema)
+      .filter((s): s is SchemaNode => s !== undefined)
+      .reduce((acc, schema) => this.mergeSchemaNodes(acc, schema), schemas[0].responseSchema!);
+
+    const mergedHeaders = schemas
+      .map(s => s.sanitizedHeaders)
+      .reduce((acc, headers) => ({ ...acc, ...headers }), {});
+
+    return {
+      requestSchema: mergedRequestSchema,
+      responseSchema: mergedResponseSchema,
+      sanitizedHeaders: mergedHeaders
+    };
+  }
+
+  private static inferSchema(value: unknown, depth: number = 0): SchemaNode {
+    if (depth > 50) {
+      return { type: 'unknown' };
+    }
+
+    if (value === null) {
+      return { type: 'null' };
+    }
+
+    if (typeof value === 'boolean') {
+      return { type: 'boolean' };
+    }
+
+    if (typeof value === 'number') {
+      return Number.isInteger(value) ? { type: 'integer' } : { type: 'number' };
+    }
+
+    if (typeof value === 'string') {
+      return this.inferStringSchema(value);
+    }
+
+    if (Array.isArray(value)) {
+      return this.inferArraySchema(value, depth);
+    }
+
+    if (typeof value === 'object') {
+      return this.inferObjectSchema(value as Record<string, unknown>, depth);
+    }
+
+    return { type: 'unknown' };
+  }
+
+  private static inferStringSchema(value: string): SchemaNode {
+    for (const { format, regex } of this.FORMAT_REGEXES) {
+      if (regex.test(value)) {
+        return { type: 'string', format };
+      }
+    }
+    return { type: 'string' };
+  }
+
+  private static inferArraySchema(array: unknown[], depth: number): SchemaNode {
+    if (array.length === 0) {
+      return { type: 'array', items: { type: 'unknown' } };
+    }
+
+    const itemSchemas = array.map(item => this.inferSchema(item, depth + 1));
+    const mergedItems = itemSchemas.reduce((acc, schema) => this.mergeSchemaNodes(acc, schema));
+
+    return { type: 'array', items: mergedItems };
+  }
+
+  private static inferObjectSchema(obj: Record<string, unknown>, depth: number): SchemaNode {
+    const properties: Record<string, SchemaNode> = {};
+
+    for (const [key, value] of Object.entries(obj)) {
+      properties[key] = this.inferSchema(value, depth + 1);
+    }
+
+    return { type: 'object', properties };
+  }
+
+  private static mergeSchemaNodes(a: SchemaNode, b: SchemaNode): SchemaNode {
+    if (a.type !== b.type) {
+      return { type: 'unknown' };
+    }
+
+    if (a.type === 'object' && b.type === 'object') {
+      const allKeys = new Set([...Object.keys(a.properties ?? {}), ...Object.keys(b.properties ?? {})]);
+      const mergedProperties: Record<string, SchemaNode> = {};
+
+      for (const key of allKeys) {
+        const propA = a.properties?.[key];
+        const propB = b.properties?.[key];
+
+        if (propA && propB) {
+          mergedProperties[key] = this.mergeSchemaNodes(propA, propB);
+        } else if (propA) {
+          mergedProperties[key] = { ...propA, isOptional: true };
+        } else if (propB) {
+          mergedProperties[key] = { ...propB, isOptional: true };
+        }
+      }
+
+      return { type: 'object', properties: mergedProperties };
+    }
+
+    if (a.type === 'array' && b.type === 'array') {
+      return { type: 'array', items: this.mergeSchemaNodes(a.items!, b.items!) };
+    }
+
+    if (a.type === 'string' && b.type === 'string') {
+      const format = a.format === b.format ? a.format : undefined;
+      return { type: 'string', format };
+    }
+
+    return a;
+  }
+
+  private static sanitizeHeaders(headers: Record<string, string>, settings: SettingsStoreState): Record<string, string> {
+    const sanitized: Record<string, string> = {};
+
+    for (const [key, value] of Object.entries(headers)) {
+      const lowerKey = key.toLowerCase();
+
+      // Authorization header
+      if (lowerKey === 'authorization') {
+        if (settings.hideAuthorization) {
+          sanitized[key] = 'Bearer <SANITIZED>';
+        } else {
+          sanitized[key] = value;
+        }
+        continue;
+      }
+
+      // Cookie headers
+      if (lowerKey === 'cookie' || lowerKey === 'set-cookie') {
+        if (settings.hideCookies) {
+          sanitized[key] = '<SANITIZED>';
+        } else {
+          sanitized[key] = value;
+        }
+        continue;
+      }
+
+      // Other sensitive headers (only if not explicitly handled above)
+      const isSensitive = this.SENSITIVE_HEADER_PATTERNS.some(pattern => pattern.test(key));
+      if (isSensitive) {
+        sanitized[key] = '<SANITIZED>';
+        continue;
+      }
+
+      sanitized[key] = value;
+    }
+
+    return sanitized;
+  }
+}
+
+export const sanitizerService = new SanitizerService();

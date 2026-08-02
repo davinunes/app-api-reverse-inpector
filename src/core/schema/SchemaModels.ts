@@ -16,7 +16,7 @@ export interface SchemaNode {
 
   readonly items?: SchemaNode;
 
-  readonly format?: 'uuid' | 'email' | 'date-time' | 'jwt';
+  readonly format?: 'uuid' | 'email' | 'date-time' | 'date' | 'jwt';
 }
 
 export interface SanitizedRequest {
