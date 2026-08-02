@@ -6,10 +6,12 @@ interface TimelineProps {
   selectedRequestId: string | null;
 }
 
+type GroupByOption = 'domain' | 'method' | 'status' | 'none';
+
 export const Timeline: React.FC<TimelineProps> = ({ onSelectRequest, selectedRequestId }) => {
   const requests = useCaptureStore(getAllRequests);
   const [timeRange, setTimeRange] = useState<{ start: number; end: number } | null>(null);
-  const [groupBy, setGroupBy] = useState<'domain' | 'method' | 'status' | 'none'>('none');
+  const [groupBy, setGroupBy] = useState<GroupByOption>('none');
   const [filterText, setFilterText] = useState('');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -181,7 +183,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onSelectRequest, selectedReq
             onChange={(e) => setFilterText(e.target.value)}
             style={styles.filterInput}
           />
-          <select value={groupBy} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setGroupBy(e.target.value)} style={styles.select}>
+          <select value={groupBy} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setGroupBy(e.target.value as GroupByOption)} style={styles.select}>
             <option value="none">Sem agrupamento</option>
             <option value="domain">Por domínio</option>
             <option value="method">Por método</option>
