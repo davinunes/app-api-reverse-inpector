@@ -1,5 +1,7 @@
 import type { RequestId, CapturedRequest, WorkspaceItemId, WorkspaceItem } from '../models';
 
+export type { RequestId, WorkspaceItemId, CapturedRequest, WorkspaceItem } from '../models';
+
 export type CaptureStatus = 'idle' | 'attaching' | 'capturing' | 'paused' | 'stopping' | 'stopped';
 
 export interface CaptureStoreState {
@@ -21,6 +23,10 @@ export interface InspectorStoreState {
   readonly activeRequestId: RequestId | null;
   readonly activeTab: InspectorTab;
   readonly isInspectorOpen: boolean;
+  readonly expandedSections: Readonly<Record<string, boolean>>;
+  readonly scrollPosition: number;
+  readonly localFilter: string;
+  readonly viewMode: string;
 }
 
 export interface SettingsStoreState {

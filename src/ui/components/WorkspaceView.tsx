@@ -8,6 +8,7 @@ interface WorkspaceViewProps {
   onRenameItem: (itemId: WorkspaceItemId, newTitle: string) => void;
   onReorder: (sourceIndex: number, destinationIndex: number) => void;
   getRequestData: (requestId: string) => { method: string; url: string; status?: number } | undefined;
+  style?: React.CSSProperties;
 }
 
 export const WorkspaceView: React.FC<WorkspaceViewProps> = ({

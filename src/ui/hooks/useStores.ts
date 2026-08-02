@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useCaptureStore, getAllRequests, getCaptureStatus, getTotalSizeCaptured } from '../../core/stores/CaptureStore';
 import { useWorkspaceStore, getAllWorkspaceItems, getWorkspaceItemIds } from '../../core/stores/WorkspaceStore';
+import { useInspectorStore, getActiveRequestId, getActiveTab, getExpandedSections, isInspectorOpen } from '../../core/stores/InspectorStore';
 import type { CapturedRequest, WorkspaceItem, RequestId, WorkspaceItemId } from '../../core/models';
 
 export function useCaptureStoreState() {
@@ -62,4 +63,29 @@ export function useWorkspaceItemById(itemId: WorkspaceItemId | null): WorkspaceI
     () => itemId ? useWorkspaceStore.getState().items[itemId] : undefined,
     () => undefined
   );
+}
+
+export function useInspectorStoreState() {
+  const activeRequestId = useSyncExternalStore(
+    useInspectorStore.subscribe,
+    () => getActiveRequestId(),
+    () => null
+  );
+  const activeTab = useSyncExternalStore(
+    useInspectorStore.subscribe,
+    () => getActiveTab(),
+    () => 'overview'
+  );
+  const expandedSections = useSyncExternalStore(
+    useInspectorStore.subscribe,
+    () => getExpandedSections(),
+    () => ({})
+  );
+  const isOpen = useSyncExternalStore(
+    useInspectorStore.subscribe,
+    () => isInspectorOpen(),
+    () => false
+  );
+
+  return { activeRequestId, activeTab, expandedSections, isOpen };
 }

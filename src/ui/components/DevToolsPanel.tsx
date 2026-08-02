@@ -1,21 +1,25 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useCaptureStoreState, useWorkspaceStoreState } from '../hooks/useStores';
+import { useCaptureStoreState, useWorkspaceStoreState, useInspectorStoreState } from '../hooks/useStores';
 import { eventDispatcher } from '../../core/events/EventDispatcher';
 import type { AppEvent } from '../../core/events/EventContracts';
 import { sendCommand } from '../../core/commands/CommandBus';
 import { Toolbar } from './Toolbar';
 import { RequestList } from './RequestList';
 import { WorkspaceView } from './WorkspaceView';
+import { Inspector } from './inspector';
 import type { RequestId, WorkspaceItemId } from '../../core/models';
 
 export const DevToolsPanel: React.FC = () => {
   const [filterText, setFilterText] = useState('');
   const [selectedRequestId, setSelectedRequestId] = useState<RequestId | null>(null);
   const [splitRatio, setSplitRatio] = useState(0.65);
+  const [inspectorRatio, setInspectorRatio] = useState(0.5);
   const splitRef = useRef<HTMLDivElement>(null);
+  const inspectorSplitRef = useRef<HTMLDivElement>(null);
 
   const { requests, status, requestCount } = useCaptureStoreState();
   const { items: workspaceItems } = useWorkspaceStoreState();
+  const { isOpen: isInspectorOpen } = useInspectorStoreState();
   const isCapturing = status === 'capturing';
 
   useEffect(() => {
@@ -94,6 +98,23 @@ export const DevToolsPanel: React.FC = () => {
     document.addEventListener('mouseup', handleMouseUp);
   }, []);
 
+  const handleInspectorSplitDrag = useCallback((_e: React.MouseEvent) => {
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      if (!inspectorSplitRef.current) return;
+      const containerRect = inspectorSplitRef.current.parentElement!.getBoundingClientRect();
+      const newRatio = (moveEvent.clientX - containerRect.left) / containerRect.width;
+      setInspectorRatio(Math.max(0.3, Math.min(0.7, newRatio)));
+    };
+
+    const handleMouseUp = () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+  }, []);
+
   return (
     <div style={styles.container}>
       <Toolbar
@@ -120,14 +141,33 @@ export const DevToolsPanel: React.FC = () => {
           onMouseDown={handleSplitDrag}
           title="Arraste para redimensionar"
         />
-        <div style={{ ...styles.rightPanel, flex: `${1 - splitRatio}` }}>
-          <WorkspaceView
-            items={workspaceItems}
-            onRemoveItem={handleRemoveFromWorkspace}
-            onRenameItem={handleRenameWorkspaceItem}
-            onReorder={handleReorderWorkspace}
-            getRequestData={getRequestData}
-          />
+        <div style={{ ...styles.rightPanel, flex: `${1 - splitRatio}` }} ref={inspectorSplitRef}>
+          {isInspectorOpen ? (
+            <div style={styles.inspectorArea}>
+              <Inspector onClose={() => sendCommand({ type: 'CloseInspector' })} />
+              <div
+                style={styles.inspectorSplitter}
+                onMouseDown={handleInspectorSplitDrag}
+                title="Arraste para redimensionar"
+              />
+              <WorkspaceView
+                style={{ flex: `${1 - inspectorRatio}` }}
+                items={workspaceItems}
+                onRemoveItem={handleRemoveFromWorkspace}
+                onRenameItem={handleRenameWorkspaceItem}
+                onReorder={handleReorderWorkspace}
+                getRequestData={getRequestData}
+              />
+            </div>
+          ) : (
+            <WorkspaceView
+              items={workspaceItems}
+              onRemoveItem={handleRemoveFromWorkspace}
+              onRenameItem={handleRenameWorkspaceItem}
+              onReorder={handleReorderWorkspace}
+              getRequestData={getRequestData}
+            />
+          )}
         </div>
       </div>
     </div>
@@ -164,6 +204,22 @@ const styles: Record<string, React.CSSProperties> = {
     width: '4px',
     backgroundColor: '#e0e0e0',
     cursor: 'col-resize',
+    transition: 'background-color 0.1s',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  inspectorArea: {
+    display: 'flex',
+    flexDirection: 'column',
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden'
+  },
+  inspectorSplitter: {
+    height: '4px',
+    backgroundColor: '#e0e0e0',
+    cursor: 'row-resize',
     transition: 'background-color 0.1s',
     display: 'flex',
     alignItems: 'center',
