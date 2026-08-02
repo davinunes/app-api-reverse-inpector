@@ -3,6 +3,7 @@ import type { IDebuggerClient, NetworkRequestWillBeSentEvent, NetworkResponseRec
 import { createDebuggerClient } from '../infrastructure/chrome/DebuggerClient';
 import { useCaptureStore } from '../stores/CaptureStore';
 import type { CaptureStatus } from '../stores/StoreContracts';
+import type { ICaptureService } from './ServiceContracts';
 
 interface PendingRequest {
   requestId: RequestId;
@@ -227,14 +228,5 @@ export class CaptureService implements ICaptureService {
     useCaptureStore.getState().updateRequest(failedRequest);
   }
 }
-
-export interface ICaptureService {
-  startCapture(tabId: number): Promise<void>;
-  stopCapture(): Promise<void>;
-  pauseCapture(): Promise<void>;
-  clearSession(): void;
-  getStatus(): CaptureStatus;
-  getTargetTabId(): number | null;
-}
-
-export const captureService = new CaptureService();
+const captureService = new CaptureService();
+export { captureService };
