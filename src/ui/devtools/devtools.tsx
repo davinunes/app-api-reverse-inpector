@@ -1,4 +1,5 @@
-import ReactDOM from 'react-dom/client';
-import { DevToolsPanel } from '../components/DevToolsPanel';
+chrome.devtools.panels.create('AREA', '', 'panel.html', (_panel) => {
+  // Panel page (panel.html) hosts the React application.
+});
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<DevToolsPanel />);
+export {};

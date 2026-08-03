@@ -4,6 +4,7 @@ import { eventDispatcher } from '../../core/events/EventDispatcher';
 import type { AppEvent } from '../../core/events/EventContracts';
 import { sendCommand } from '../../core/commands/CommandBus';
 import { Toolbar } from './Toolbar';
+import type { ExportFormat } from './Toolbar';
 import { RequestList } from './RequestList';
 import { WorkspaceView } from './WorkspaceView';
 import { Inspector } from './inspector';
@@ -54,6 +55,10 @@ export const DevToolsPanel: React.FC = () => {
   const handleClearSession = useCallback(() => {
     sendCommand({ type: 'ClearSession' });
     setSelectedRequestId(null);
+  }, []);
+
+  const handleExport = useCallback((format: ExportFormat) => {
+    sendCommand({ type: 'ExportWorkspace', payload: { format } });
   }, []);
 
   const handleSelectRequest = useCallback((requestId: RequestId) => {
@@ -137,6 +142,7 @@ export const DevToolsPanel: React.FC = () => {
         onStopCapture={handleStopCapture}
         onPauseCapture={handlePauseCapture}
         onClearSession={handleClearSession}
+        onExport={handleExport}
         requestCount={requestCount}
       />
       <div style={styles.tabBar}>

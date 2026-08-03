@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "AREA - API Reverse Engineering Assistant",
+  "version": "0.1.0",
+  "description": "Captura e documenta requisições HTTP de páginas web para engenharia reversa de APIs.",
+  "permissions": ["debugger", "storage", "downloads"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "devtools_page": "devtools.html",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "AREA"
+  }
+}

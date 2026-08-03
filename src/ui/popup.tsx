@@ -1,6 +1,25 @@
+import { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 
+interface StatusResponse {
+  status?: string;
+}
+
 export const Popup = () => {
+  const [status, setStatus] = useState('Consultando...');
+
+  useEffect(() => {
+    chrome.runtime.sendMessage({ type: 'GET_CAPTURE_STATUS' }, (response: StatusResponse | undefined) => {
+      const statusLabel =
+        response?.status === 'capturing'
+          ? 'Capturando'
+          : response?.status === 'paused'
+            ? 'Pausado'
+            : 'Pronto para capturar';
+      setStatus(statusLabel);
+    });
+  }, []);
+
   return (
     <div style={{ padding: '16px', width: '300px', fontFamily: 'system-ui' }}>
       <h1 style={{ fontSize: '18px', marginBottom: '16px' }}>AREA</h1>
@@ -8,22 +27,11 @@ export const Popup = () => {
         API Reverse Engineering Assistant
       </p>
       <div style={{ padding: '12px', backgroundColor: '#f5f5f5', borderRadius: '4px', fontSize: '13px' }}>
-        <strong>Status:</strong> Pronto para capturar
+        <strong>Status:</strong> {status}
       </div>
-      <button
-        style={{
-          marginTop: '16px',
-          padding: '8px 16px',
-          backgroundColor: '#1a73e8',
-          color: 'white',
-          border: 'none',
-          borderRadius: '4px',
-          cursor: 'pointer',
-          width: '100%'
-        }}
-      >
-        Abrir DevTools
-      </button>
+      <p style={{ color: '#666', fontSize: '12px', marginTop: '16px', marginBottom: '0' }}>
+        Para capturar, abra o DevTools (F12) e use o painel <strong>AREA</strong>.
+      </p>
     </div>
   );
 };

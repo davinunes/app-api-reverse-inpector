@@ -1,0 +1,1 @@
+{"version":3,"file":"devtools-2El2IvHy.js","sources":["../../src/ui/devtools/devtools.tsx"],"sourcesContent":["chrome.devtools.panels.create('AREA', '', 'panel.html', (_panel) => {\n  // Panel page (panel.html) hosts the React application.\n});\n\nexport {};\n"],"names":["_panel"],"mappings":"6CAAA,OAAO,SAAS,OAAO,OAAO,OAAQ,GAAI,aAAeA,GAAW,CAEpE,CAAC"}

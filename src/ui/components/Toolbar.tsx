@@ -1,11 +1,14 @@
 import React from 'react';
 
+export type ExportFormat = 'markdown' | 'json' | 'curl' | 'openapi';
+
 interface ToolbarProps {
   isCapturing: boolean;
   onStartCapture: () => void;
   onStopCapture: () => void;
   onPauseCapture: () => void;
   onClearSession: () => void;
+  onExport: (format: ExportFormat) => void;
   requestCount: number;
 }
 
@@ -15,6 +18,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onStopCapture,
   onPauseCapture,
   onClearSession,
+  onExport,
   requestCount
 }) => {
   return (
@@ -39,6 +43,17 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         </button>
       </div>
       <div style={styles.rightSection}>
+        <select
+          style={styles.exportSelect}
+          defaultValue="markdown"
+          onChange={(e) => onExport(e.target.value as ExportFormat)}
+          title="Exportar workspace como arquivo"
+        >
+          <option value="markdown">Exportar Markdown</option>
+          <option value="json">Exportar JSON</option>
+          <option value="curl">Exportar cURL</option>
+          <option value="openapi">Exportar OpenAPI</option>
+        </select>
         <span style={styles.statusBadge}>
           {isCapturing ? '🔴 Capturando' : '⚪ Parado'}
         </span>
@@ -121,5 +136,15 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '12px',
     fontSize: '12px',
     fontWeight: 500
+  },
+  exportSelect: {
+    padding: '6px 10px',
+    backgroundColor: '#f1f3f4',
+    color: '#333',
+    border: '1px solid #dadce0',
+    borderRadius: '4px',
+    fontSize: '12px',
+    fontWeight: 500,
+    cursor: 'pointer'
   }
 };
