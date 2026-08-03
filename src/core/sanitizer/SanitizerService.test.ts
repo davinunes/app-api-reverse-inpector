@@ -395,6 +395,40 @@ describe('SanitizerService', () => {
     });
   });
 
+  describe('detached method invocation', () => {
+    it('should work when sanitizeRequest is invoked via an object wrapper', () => {
+      const request = createMockRequest({
+        response: {
+          ...createMockRequest().response!,
+          body: '{"id":1,"name":"John"}'
+        }
+      });
+
+      const sanitizer = { sanitizeRequest: SanitizerService.sanitizeRequest };
+      const result = sanitizer.sanitizeRequest(request, defaultSettings);
+
+      expect(result.responseSchema?.type).toBe('object');
+      expect(result.responseSchema?.properties?.id?.type).toBe('integer');
+      expect(result.responseSchema?.properties?.name?.type).toBe('string');
+    });
+
+    it('should sanitize headers when invoked via an object wrapper', () => {
+      const request = createMockRequest({
+        request: {
+          headers: { 'authorization': 'Bearer secret', 'content-type': 'application/json' },
+          body: null,
+          mimeType: 'application/json',
+          size: 0
+        }
+      });
+
+      const sanitizer = { sanitizeRequest: SanitizerService.sanitizeRequest };
+      const result = sanitizer.sanitizeRequest(request, defaultSettings);
+
+      expect(result.sanitizedHeaders['authorization']).toBe('Bearer <SANITIZED>');
+    });
+  });
+
   describe('mergeSchemas', () => {
     it('should merge identical schemas', () => {
       const schema1: SanitizedRequest = {

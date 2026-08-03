@@ -36,24 +36,24 @@ export class SanitizerService {
   ];
 
   static sanitizeRequest(request: CapturedRequest, settings: SettingsStoreState): SanitizedRequest {
-    const sanitizedRequestHeaders = this.sanitizeHeaders(request.request.headers, settings);
-    const sanitizedResponseHeaders = this.sanitizeHeaders(request.response?.headers ?? {}, settings);
+    const sanitizedRequestHeaders = SanitizerService.sanitizeHeaders(request.request.headers, settings);
+    const sanitizedResponseHeaders = SanitizerService.sanitizeHeaders(request.response?.headers ?? {}, settings);
     
     let requestSchema: SchemaNode | undefined;
     let responseSchema: SchemaNode | undefined;
 
-    const requestJson = this.resolveJsonBody(request.request.body, request.request.mimeType, request.request.headers);
+    const requestJson = SanitizerService.resolveJsonBody(request.request.body, request.request.mimeType, request.request.headers);
     if (requestJson) {
-      requestSchema = this.inferSchema(requestJson);
+      requestSchema = SanitizerService.inferSchema(requestJson);
     }
 
-    const responseJson = this.resolveJsonBody(
+    const responseJson = SanitizerService.resolveJsonBody(
       request.response?.body,
       request.response?.mimeType,
       request.response?.headers ?? {}
     );
     if (responseJson) {
-      responseSchema = this.inferSchema(responseJson);
+      responseSchema = SanitizerService.inferSchema(responseJson);
     }
 
     return {
@@ -75,12 +75,12 @@ export class SanitizerService {
     const mergedRequestSchema = schemas
       .map(s => s.requestSchema)
       .filter((s): s is SchemaNode => s !== undefined)
-      .reduce((acc, schema) => this.mergeSchemaNodes(acc, schema), schemas[0].requestSchema!);
+      .reduce((acc, schema) => SanitizerService.mergeSchemaNodes(acc, schema), schemas[0].requestSchema!);
 
     const mergedResponseSchema = schemas
       .map(s => s.responseSchema)
       .filter((s): s is SchemaNode => s !== undefined)
-      .reduce((acc, schema) => this.mergeSchemaNodes(acc, schema), schemas[0].responseSchema!);
+      .reduce((acc, schema) => SanitizerService.mergeSchemaNodes(acc, schema), schemas[0].responseSchema!);
 
     const mergedHeaders = schemas
       .map(s => s.sanitizedHeaders)
@@ -102,7 +102,7 @@ export class SanitizerService {
       return null;
     }
 
-    const effectiveMimeType = mimeType || this.getContentTypeFromHeaders(headers) || '';
+    const effectiveMimeType = mimeType || SanitizerService.getContentTypeFromHeaders(headers) || '';
 
     if (effectiveMimeType && !effectiveMimeType.toLowerCase().includes('json')) {
       return null;
@@ -146,22 +146,22 @@ export class SanitizerService {
     }
 
     if (typeof value === 'string') {
-      return this.inferStringSchema(value);
+      return SanitizerService.inferStringSchema(value);
     }
 
     if (Array.isArray(value)) {
-      return this.inferArraySchema(value, depth);
+      return SanitizerService.inferArraySchema(value, depth);
     }
 
     if (typeof value === 'object') {
-      return this.inferObjectSchema(value as Record<string, unknown>, depth);
+      return SanitizerService.inferObjectSchema(value as Record<string, unknown>, depth);
     }
 
     return { type: 'unknown' };
   }
 
   private static inferStringSchema(value: string): SchemaNode {
-    for (const { format, regex } of this.FORMAT_REGEXES) {
+    for (const { format, regex } of SanitizerService.FORMAT_REGEXES) {
       if (regex.test(value)) {
         return { type: 'string', format };
       }
@@ -174,8 +174,8 @@ export class SanitizerService {
       return { type: 'array', items: { type: 'unknown' } };
     }
 
-    const itemSchemas = array.map(item => this.inferSchema(item, depth + 1));
-    const mergedItems = itemSchemas.reduce((acc, schema) => this.mergeSchemaNodes(acc, schema));
+    const itemSchemas = array.map(item => SanitizerService.inferSchema(item, depth + 1));
+    const mergedItems = itemSchemas.reduce((acc, schema) => SanitizerService.mergeSchemaNodes(acc, schema));
 
     return { type: 'array', items: mergedItems };
   }
@@ -184,7 +184,7 @@ export class SanitizerService {
     const properties: Record<string, SchemaNode> = {};
 
     for (const [key, value] of Object.entries(obj)) {
-      properties[key] = this.inferSchema(value, depth + 1);
+      properties[key] = SanitizerService.inferSchema(value, depth + 1);
     }
 
     return { type: 'object', properties };
@@ -204,7 +204,7 @@ export class SanitizerService {
         const propB = b.properties?.[key];
 
         if (propA && propB) {
-          mergedProperties[key] = this.mergeSchemaNodes(propA, propB);
+          mergedProperties[key] = SanitizerService.mergeSchemaNodes(propA, propB);
         } else if (propA) {
           mergedProperties[key] = { ...propA, isOptional: true };
         } else if (propB) {
@@ -216,7 +216,7 @@ export class SanitizerService {
     }
 
     if (a.type === 'array' && b.type === 'array') {
-      return { type: 'array', items: this.mergeSchemaNodes(a.items!, b.items!) };
+      return { type: 'array', items: SanitizerService.mergeSchemaNodes(a.items!, b.items!) };
     }
 
     if (a.type === 'string' && b.type === 'string') {
@@ -254,7 +254,7 @@ export class SanitizerService {
       }
 
       // Other sensitive headers (only if not explicitly handled above)
-      const isSensitive = this.SENSITIVE_HEADER_PATTERNS.some(pattern => pattern.test(key));
+      const isSensitive = SanitizerService.SENSITIVE_HEADER_PATTERNS.some(pattern => pattern.test(key));
       if (isSensitive) {
         sanitized[key] = '<SANITIZED>';
         continue;
