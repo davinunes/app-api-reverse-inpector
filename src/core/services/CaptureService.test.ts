@@ -228,7 +228,7 @@ describe('CaptureService - Event Handling', () => {
     await captureService.startCapture(123);
 
     (chrome.debugger.sendCommand as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      (target: unknown, method: string) => {
+      (_target: unknown, method: string) => {
         if (method === 'Network.getResponseBody') {
           return Promise.resolve({ body: '{"name":"John"}', base64Encoded: false });
         }
@@ -286,7 +286,7 @@ describe('CaptureService - Event Handling', () => {
     await captureService.startCapture(123);
 
     (chrome.debugger.sendCommand as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      (target: unknown, method: string) => {
+      (_target: unknown, method: string) => {
         if (method === 'Network.getResponseBody') {
           return Promise.resolve({ body: btoa('{"ok":true}'), base64Encoded: true });
         }
