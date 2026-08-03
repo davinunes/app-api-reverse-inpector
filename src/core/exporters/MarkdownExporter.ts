@@ -1,8 +1,8 @@
 import type { IExporter, ExportResult } from './ExportService';
-import type { SchemaNode } from '../models';
 import type { SettingsStoreState, WorkspaceStoreState, CaptureStoreState } from '../stores/StoreContracts';
 import { SanitizerService } from '../sanitizer/SanitizerService';
 import { getWorkspaceItemsWithRequests, sanitizeHeadersForExport } from './ExportHelpers';
+import { schemaNodeToMarkdown } from './schemaToMarkdown';
 import { formatBytes, formatDuration } from '../utils/format';
 
 export class MarkdownExporter implements IExporter {
@@ -96,7 +96,7 @@ export class MarkdownExporter implements IExporter {
           lines.push('#### Response Schema');
           lines.push('');
           lines.push('```ts');
-          lines.push(this.schemaNodeToMarkdown(sanitized.responseSchema));
+          lines.push(schemaNodeToMarkdown(sanitized.responseSchema));
           lines.push('```');
           lines.push('');
         }
@@ -104,7 +104,7 @@ export class MarkdownExporter implements IExporter {
           lines.push('#### Request Schema');
           lines.push('');
           lines.push('```ts');
-          lines.push(this.schemaNodeToMarkdown(sanitized.requestSchema));
+          lines.push(schemaNodeToMarkdown(sanitized.requestSchema));
           lines.push('```');
           lines.push('');
         }
@@ -129,41 +129,5 @@ export class MarkdownExporter implements IExporter {
       filename: `area-export-${Date.now()}.md`,
       mimeType: 'text/markdown'
     };
-  }
-
-  private schemaNodeToMarkdown(node: SchemaNode): string {
-    const lines: string[] = [];
-
-    const render = (n: SchemaNode | null | undefined, key: string | null, depth: number): void => {
-      const pad = '  '.repeat(depth);
-      const optional = n?.isOptional ? '?' : '';
-      const label = key === null ? '' : `${key}${optional}: `;
-
-      if (!n) {
-        lines.push(`${pad}${label}unknown`);
-        return;
-      }
-
-      if (n.type === 'object') {
-        lines.push(`${pad}${label}object {`);
-        for (const [childKey, childNode] of Object.entries(n.properties ?? {})) {
-          render(childNode, childKey, depth + 1);
-        }
-        lines.push(`${pad}}`);
-        return;
-      }
-
-      if (n.type === 'array') {
-        lines.push(`${pad}${label}array [`);
-        render(n.items ?? { type: 'unknown' }, 'item', depth + 1);
-        lines.push(`${pad}]`);
-        return;
-      }
-
-      lines.push(`${pad}${label}${n.type}${n.format ? ` (${n.format})` : ''}`);
-    };
-
-    render(node, null, 0);
-    return lines.join('\n');
   }
 }

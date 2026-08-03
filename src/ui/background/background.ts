@@ -2,7 +2,8 @@ import { captureService } from '../../core/services/CaptureService';
 import { exportService } from '../../core/services';
 import { useCaptureStore } from '../../core/stores/CaptureStore';
 import { sanitizerService } from '../../core/sanitizer/SanitizerService';
-import type { CaptureStoreState, SettingsStoreState, WorkspaceStoreState } from '../../core/stores/StoreContracts';
+import { exportMergeResult } from '../../core/exporters/MergeExporter';
+import type { CaptureStoreState, SettingsStoreState, WorkspaceStoreState, MergeResult } from '../../core/stores/StoreContracts';
 
 function contentToDataUrl(content: string, mimeType: string): string {
   const bytes = new TextEncoder().encode(content);
@@ -40,6 +41,8 @@ chrome.runtime.onMessage.addListener(
       tab?: { id?: number };
       format?: string;
       workspace?: { items: WorkspaceStoreState['items']; itemIds: WorkspaceStoreState['itemIds'] };
+      capture?: { requests: CaptureStoreState['requests']; requestIds: CaptureStoreState['requestIds'] };
+      merge?: MergeResult;
     },
     sender: chrome.runtime.MessageSender,
     sendResponse: (response: unknown) => void
@@ -85,7 +88,13 @@ chrome.runtime.onMessage.addListener(
     if (message.type === 'EXPORT_WORKSPACE' && message.format) {
       (async () => {
         try {
-          const captureState = useCaptureStore.getState();
+          const backgroundCapture = useCaptureStore.getState();
+          const captureState: CaptureStoreState = {
+            status: backgroundCapture.status,
+            requests: message.capture?.requests ?? backgroundCapture.requests,
+            requestIds: message.capture?.requestIds ?? backgroundCapture.requestIds,
+            totalSizeCaptured: backgroundCapture.totalSizeCaptured
+          };
           const workspaceState: WorkspaceStoreState = {
             items: message.workspace?.items ?? {},
             itemIds: message.workspace?.itemIds ?? [],
@@ -107,6 +116,34 @@ chrome.runtime.onMessage.addListener(
             settings
           );
 
+          const url = contentToDataUrl(result.content as string, result.mimeType);
+
+          chrome.downloads.download(
+            {
+              url,
+              filename: result.filename,
+              saveAs: true
+            },
+            (downloadId) => {
+              if (downloadId) {
+                sendResponse({ success: true, downloadId });
+              } else {
+                sendResponse({ success: false, error: 'Download failed' });
+              }
+            }
+          );
+        } catch (error) {
+          sendResponse({ success: false, error: error instanceof Error ? error.message : 'Export failed' });
+        }
+      })();
+      return true;
+    }
+
+    if (message.type === 'EXPORT_MERGE' && message.format && message.merge) {
+      const merge = message.merge;
+      (async () => {
+        try {
+          const result = exportMergeResult(merge, message.format as 'markdown' | 'json' | 'openapi');
           const url = contentToDataUrl(result.content as string, result.mimeType);
 
           chrome.downloads.download(

@@ -18,6 +18,7 @@ export type AppCommand =
   | { type: 'ChangeInspectorTab'; payload: { tab: InspectorTab } }
 
   | { type: 'ExportWorkspace'; payload: { format: 'markdown' | 'json' | 'curl' | 'openapi' } }
+  | { type: 'ExportMerge'; payload: { format: 'markdown' | 'json' | 'openapi' } }
   | { type: 'MergeWorkspace' }
 
   | { type: 'UpdateSettings'; payload: Partial<SettingsStoreState> }

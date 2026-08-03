@@ -1,6 +1,7 @@
 import { commandBus } from '../../core/commands/CommandBus';
 import { useCaptureStore } from '../../core/stores/CaptureStore';
 import { useWorkspaceStore } from '../../core/stores/WorkspaceStore';
+import { useMergeStore } from '../../core/stores/MergeStore';
 import { eventDispatcher } from '../../core/events/EventDispatcher';
 import type { CaptureStoreState } from '../../core/stores/StoreContracts';
 import type { CapturedRequest } from '../../core/models';
@@ -71,11 +72,24 @@ export function initPanelBridge(): void {
 
   commandBus.registerHandler('ExportWorkspace', (cmd) => {
     const workspace = useWorkspaceStore.getState();
+    const capture = useCaptureStore.getState();
     sendToBackground({
       type: 'EXPORT_WORKSPACE',
       format: cmd.payload.format,
-      workspace: { items: workspace.items, itemIds: workspace.itemIds }
+      workspace: { items: workspace.items, itemIds: workspace.itemIds },
+      capture: { requests: capture.requests, requestIds: capture.requestIds }
     });
+  });
+
+  commandBus.registerHandler('ExportMerge', (cmd) => {
+    const mergeState = useMergeStore.getState();
+    if (mergeState.result) {
+      sendToBackground({
+        type: 'EXPORT_MERGE',
+        format: cmd.payload.format,
+        merge: mergeState.result
+      });
+    }
   });
 
   chrome.runtime.sendMessage({ type: 'GET_CAPTURE_STATE' }, (response: { state?: CaptureSnapshot } | undefined) => {

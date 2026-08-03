@@ -1,8 +1,8 @@
 import type { IExporter, ExportResult } from './ExportService';
-import type { SchemaNode } from '../models';
 import type { SettingsStoreState, WorkspaceStoreState, CaptureStoreState } from '../stores/StoreContracts';
 import { SanitizerService } from '../sanitizer/SanitizerService';
 import { getWorkspaceItemsWithRequests } from './ExportHelpers';
+import { schemaNodeToOpenApi } from './schemaToOpenApi';
 
 export class OpenApiExporter implements IExporter {
   readonly formatName = 'openapi';
@@ -36,7 +36,7 @@ export class OpenApiExporter implements IExporter {
       let requestBody: Record<string, unknown> | undefined = undefined;
       if (sanitized.requestSchema) {
         const schemaName = `${operationId}Request`;
-        schemas[schemaName] = this.schemaNodeToOpenApi(sanitized.requestSchema);
+        schemas[schemaName] = schemaNodeToOpenApi(sanitized.requestSchema);
         requestBody = {
           required: true,
           content: {
@@ -56,7 +56,7 @@ export class OpenApiExporter implements IExporter {
 
       if (sanitized.responseSchema) {
         const schemaName = `${operationId}Response`;
-        schemas[schemaName] = this.schemaNodeToOpenApi(sanitized.responseSchema);
+        schemas[schemaName] = schemaNodeToOpenApi(sanitized.responseSchema);
         responses[request.response?.status.toString() ?? '200'].content = {
           'application/json': {
             schema: { '$ref': `#/components/schemas/${schemaName}` }
@@ -155,39 +155,5 @@ export class OpenApiExporter implements IExporter {
     } catch {
       return 'https://api.example.com';
     }
-  }
-
-  private schemaNodeToOpenApi(node: SchemaNode): Record<string, unknown> {
-    if (!node) return { type: 'object' };
-
-    const result: Record<string, unknown> = { type: node.type };
-
-    if (node.format) {
-      result.format = node.format;
-    }
-
-    if (node.type === 'object' && node.properties) {
-      const properties: Record<string, unknown> = {};
-      const required: string[] = [];
-      
-      for (const [key, value] of Object.entries(node.properties)) {
-        properties[key] = this.schemaNodeToOpenApi(value);
-        if (!value.isOptional) {
-          required.push(key);
-        }
-      }
-      
-      result.properties = properties;
-      
-      if (required.length > 0) {
-        result.required = required;
-      }
-    }
-
-    if (node.type === 'array' && node.items) {
-      result.items = this.schemaNodeToOpenApi(node.items);
-    }
-
-    return result;
   }
 }

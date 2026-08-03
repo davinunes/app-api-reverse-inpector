@@ -1,15 +1,28 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useMergeStore, isMergeOpen, getMergeResult } from '../../core/stores';
+import { sendCommand } from '../../core/commands/CommandBus';
 import { getMethodColor } from '../../core/utils/format';
 import { SchemaTab } from './inspector/SchemaTab';
+
+type MergeExportFormat = 'markdown' | 'json' | 'openapi';
 
 export const MergeView: React.FC = () => {
   const isOpen = useMergeStore(isMergeOpen);
   const result = useMergeStore(getMergeResult);
+  const [collapsedKeys, setCollapsedKeys] = useState<Readonly<Record<string, boolean>>>({});
+  const [exportFormat, setExportFormat] = useState<MergeExportFormat>('markdown');
 
   if (!isOpen || !result) {
     return null;
   }
+
+  const toggleGroup = (key: string) => {
+    setCollapsedKeys((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleExport = () => {
+    sendCommand({ type: 'ExportMerge', payload: { format: exportFormat } });
+  };
 
   return (
     <div style={styles.overlay} onClick={() => useMergeStore.getState().closeMerge()}>
@@ -19,6 +32,19 @@ export const MergeView: React.FC = () => {
           <span style={styles.badge}>
             {result.itemCount} requisição(ões) • {result.groupCount} endpoint(s)
           </span>
+          <select
+            style={styles.exportSelect}
+            value={exportFormat}
+            onChange={(e) => setExportFormat(e.target.value as MergeExportFormat)}
+            title="Formato da exportação do merge"
+          >
+            <option value="markdown">Markdown</option>
+            <option value="json">JSON</option>
+            <option value="openapi">OpenAPI</option>
+          </select>
+          <button style={styles.exportButton} onClick={handleExport} title="Exportar merge">
+            ⬇ Exportar
+          </button>
           <button
             style={styles.closeButton}
             onClick={() => useMergeStore.getState().closeMerge()}
@@ -33,23 +59,34 @@ export const MergeView: React.FC = () => {
               Nenhuma requisição no workspace para mesclar.
             </div>
           ) : (
-            result.groups.map((group) => (
-              <div key={`${group.method} ${group.path}`} style={styles.group}>
-                <div style={styles.groupHeader}>
-                  <span
-                    style={{
-                      ...styles.methodBadge,
-                      backgroundColor: getMethodColor(group.method)
-                    }}
+            result.groups.map((group) => {
+              const key = `${group.method} ${group.path}`;
+              const isCollapsed = collapsedKeys[key] ?? false;
+              return (
+                <div key={key} style={styles.group}>
+                  <div
+                    style={styles.groupHeader}
+                    onClick={() => toggleGroup(key)}
+                    title={isCollapsed ? 'Expandir' : 'Colapsar'}
                   >
-                    {group.method}
-                  </span>
-                  <span style={styles.groupPath}>{group.path}</span>
-                  <span style={styles.groupCount}>{group.itemCount}</span>
+                    <span style={styles.chevron}>{isCollapsed ? '▸' : '▾'}</span>
+                    <span
+                      style={{
+                        ...styles.methodBadge,
+                        backgroundColor: getMethodColor(group.method)
+                      }}
+                    >
+                      {group.method}
+                    </span>
+                    <span style={styles.groupPath}>{group.path}</span>
+                    <span style={styles.groupCount}>{group.itemCount}</span>
+                  </div>
+                  {!isCollapsed && (
+                    <SchemaTab requestSchema={group.requestSchema} responseSchema={group.responseSchema} />
+                  )}
                 </div>
-                <SchemaTab requestSchema={group.requestSchema} responseSchema={group.responseSchema} />
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>
@@ -103,6 +140,25 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '10px',
     whiteSpace: 'nowrap'
   },
+  exportSelect: {
+    padding: '4px 8px',
+    backgroundColor: '#fff',
+    color: '#333',
+    border: '1px solid #dadce0',
+    borderRadius: '4px',
+    fontSize: '12px',
+    cursor: 'pointer'
+  },
+  exportButton: {
+    padding: '4px 12px',
+    backgroundColor: '#1a73e8',
+    color: 'white',
+    border: 'none',
+    borderRadius: '4px',
+    cursor: 'pointer',
+    fontWeight: 500,
+    fontSize: '12px'
+  },
   closeButton: {
     padding: '4px 10px',
     backgroundColor: 'transparent',
@@ -138,7 +194,14 @@ const styles: Record<string, React.CSSProperties> = {
     gap: '8px',
     padding: '10px 14px',
     backgroundColor: '#f8f9fa',
-    borderBottom: '1px solid #e0e0e0'
+    borderBottom: '1px solid #e0e0e0',
+    cursor: 'pointer',
+    userSelect: 'none'
+  },
+  chevron: {
+    fontSize: '11px',
+    color: '#80868b',
+    width: '12px'
   },
   methodBadge: {
     display: 'inline-block',
