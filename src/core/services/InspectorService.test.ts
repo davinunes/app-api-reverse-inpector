@@ -147,22 +147,7 @@ describe('InspectorService', () => {
       sanitizeRequest: vi.fn().mockReturnValue({ requestSchema: null, responseSchema: null, sanitizedHeaders: {} })
     };
 
-    it('should return both request and response schema when present', () => {
-      const requestSchema = { type: 'object' as const, properties: { a: { type: 'string' as const } } };
-      const responseSchema = { type: 'array' as const, items: { type: 'number' as const } };
-      fakeSanitizer.sanitizeRequest.mockReturnValue({
-        requestSchema,
-        responseSchema,
-        sanitizedHeaders: {}
-      });
-
-      const schema = InspectorService.generateSchema(createMockRequest(), fakeSanitizer, createMockSettings());
-
-      expect(schema.requestSchema).toEqual(requestSchema);
-      expect(schema.responseSchema).toEqual(responseSchema);
-    });
-
-    it('should return request schema when no response schema', () => {
+    it('should build request skeleton with method, url, headers and body schema', () => {
       const requestSchema = { type: 'object' as const, properties: { a: { type: 'string' as const } } };
       fakeSanitizer.sanitizeRequest.mockReturnValue({
         requestSchema,
@@ -172,12 +157,42 @@ describe('InspectorService', () => {
 
       const schema = InspectorService.generateSchema(createMockRequest(), fakeSanitizer, createMockSettings());
 
-      expect(schema.requestSchema).toEqual(requestSchema);
-      expect(schema.responseSchema).toBeNull();
+      expect(schema.requestSchema).not.toBeNull();
+      expect(schema.requestSchema!.type).toBe('object');
+      expect(schema.requestSchema!.properties!.method.type).toBe('string');
+      expect(schema.requestSchema!.properties!.url.type).toBe('string');
+      expect(schema.requestSchema!.properties!.headers.type).toBe('object');
+      expect(schema.requestSchema!.properties!.body).toEqual(requestSchema);
     });
 
-    it('should return response schema when no request schema', () => {
-      const responseSchema = { type: 'array' as const, items: { type: 'number' as const } };
+    it('should mark body as raw when there is a body but no inferred schema', () => {
+      const request = createMockRequest({
+        request: {
+          headers: {},
+          body: 'plain text',
+          mimeType: 'text/plain',
+          size: 10
+        }
+      });
+      fakeSanitizer.sanitizeRequest.mockReturnValue({
+        requestSchema: undefined,
+        responseSchema: undefined,
+        sanitizedHeaders: {}
+      });
+
+      const schema = InspectorService.generateSchema(request, fakeSanitizer, createMockSettings());
+
+      expect(schema.requestSchema!.properties!.body.type).toBe('raw');
+    });
+
+    it('should mark body as null when there is no body', () => {
+      const schema = InspectorService.generateSchema(createMockRequest(), fakeSanitizer, createMockSettings());
+
+      expect(schema.requestSchema!.properties!.body.type).toBe('null');
+    });
+
+    it('should build response skeleton with status, headers and body schema', () => {
+      const responseSchema = { type: 'object' as const, properties: { id: { type: 'integer' as const } } };
       fakeSanitizer.sanitizeRequest.mockReturnValue({
         requestSchema: undefined,
         responseSchema,
@@ -186,8 +201,38 @@ describe('InspectorService', () => {
 
       const schema = InspectorService.generateSchema(createMockRequest(), fakeSanitizer, createMockSettings());
 
-      expect(schema.requestSchema).toBeNull();
-      expect(schema.responseSchema).toEqual(responseSchema);
+      expect(schema.responseSchema).not.toBeNull();
+      expect(schema.responseSchema!.type).toBe('object');
+      expect(schema.responseSchema!.properties!.status.type).toBe('integer');
+      expect(schema.responseSchema!.properties!.headers.type).toBe('object');
+      expect(schema.responseSchema!.properties!.body).toEqual(responseSchema);
+    });
+
+    it('should return null response schema when there is no response', () => {
+      const schema = InspectorService.generateSchema(
+        createMockRequest({ response: undefined }),
+        fakeSanitizer,
+        createMockSettings()
+      );
+
+      expect(schema.responseSchema).toBeNull();
+    });
+
+    it('should include query parameters in request skeleton when present', () => {
+      const request = createMockRequest({
+        request: {
+          headers: {},
+          body: null,
+          queryParameters: [{ name: 'page', value: '1' }],
+          mimeType: undefined,
+          size: 0
+        }
+      });
+
+      const schema = InspectorService.generateSchema(request, fakeSanitizer, createMockSettings());
+
+      expect(schema.requestSchema!.properties!.queryParameters).toBeDefined();
+      expect(schema.requestSchema!.properties!.queryParameters!.type).toBe('array');
     });
 
     it('should return null schemas when sanitizer throws', () => {
@@ -213,8 +258,8 @@ describe('InspectorService', () => {
       expect(view.overview.method).toBe('GET');
       expect(view.request.body).toBeNull();
       expect(view.response.status).toBe(200);
-      expect(view.requestSchema).toBeNull();
-      expect(view.responseSchema).toBeNull();
+      expect(view.requestSchema).not.toBeNull();
+      expect(view.responseSchema).not.toBeNull();
       expect(view.raw.request).toBeDefined();
     });
 
@@ -227,8 +272,8 @@ describe('InspectorService', () => {
 
       const view = InspectorService.generateInspectorView(createMockRequest(), fakeSanitizer, createMockSettings());
 
-      expect(view.requestSchema).toEqual(requestSchema);
-      expect(view.responseSchema).toEqual(responseSchema);
+      expect(view.requestSchema!.properties!.body).toEqual(requestSchema);
+      expect(view.responseSchema!.properties!.body).toEqual(responseSchema);
     });
   });
 });

@@ -6,6 +6,7 @@ export type SchemaType =
   | 'null'
   | 'object'
   | 'array'
+  | 'raw'
   | 'unknown';
 
 export interface SchemaNode {

@@ -9,7 +9,7 @@ interface SchemaTabProps {
 export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSchema }) => {
   const hasAnySchema = Boolean(requestSchema) || Boolean(responseSchema);
 
-  const renderNode = (node: SchemaNode, depth: number = 0, key: string = 'root'): React.ReactNode => {
+  const renderNode = (node: SchemaNode, depth: number = 0, key: string = '', isRoot: boolean = false): React.ReactNode => {
     const indent = depth * 20;
     const isObject = node.type === 'object' && node.properties;
     const isArray = node.type === 'array' && node.items;
@@ -21,12 +21,17 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
       return typeStr;
     };
 
+    const renderKey = () =>
+      isRoot || key === '' ? null : (
+        <span style={styles.key}>{key}:</span>
+      );
+
     if (isObject) {
       const keys = Object.keys(node.properties!);
       if (keys.length === 0) {
         return (
           <div key={key} style={{ ...styles.node, paddingLeft: indent }}>
-            <span style={styles.key}>{key}:</span>
+            {renderKey()}
             <span style={{ ...styles.type, color: '#4ec9b0' }}>{formatType()}</span>
             <span style={styles.brace}> {'{'}</span>
           </div>
@@ -35,7 +40,7 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
       return (
         <div key={key} style={{ paddingLeft: indent }}>
           <div style={styles.objectHeader}>
-            <span style={styles.key}>{key}:</span>
+            {renderKey()}
             <span style={{ ...styles.type, color: '#4ec9b0' }}>{formatType()}</span>
             <span style={styles.brace}> {'{'}</span>
           </div>
@@ -51,7 +56,7 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
       return (
         <div key={key} style={{ paddingLeft: indent }}>
           <div style={styles.objectHeader}>
-            <span style={styles.key}>{key}:</span>
+            {renderKey()}
             <span style={{ ...styles.type, color: '#4ec9b0' }}>{formatType()}</span>
             <span style={styles.brace}>{'['}</span>
           </div>
@@ -69,10 +74,11 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
     else if (node.type === 'number' || node.type === 'integer') color = '#b5cea8';
     else if (node.type === 'boolean') color = '#4fc1ff';
     else if (node.type === 'null') color = '#808080';
+    else if (node.type === 'raw') color = '#e5c07b';
 
     return (
       <div key={key} style={{ ...styles.node, paddingLeft: indent }}>
-        <span style={styles.key}>{key}:</span>
+        {renderKey()}
         <span style={{ ...styles.type, color }}>{formatType()}</span>
       </div>
     );
@@ -82,11 +88,11 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
     <div style={styles.section}>
       <div style={styles.sectionHeader}>
         <span style={styles.sectionTitle}>{title}</span>
-        {!schema && <span style={styles.emptyBadge}>Sem corpo JSON</span>}
+        {!schema && <span style={styles.emptyBadge}>Sem dados</span>}
       </div>
       <div style={styles.sectionContent}>
         {schema ? (
-          <div style={styles.schemaContainer}>{renderNode(schema)}</div>
+          <div style={styles.schemaContainer}>{renderNode(schema, 0, '', true)}</div>
         ) : (
           <div style={styles.emptyContent}>{emptyMessage}</div>
         )}
@@ -108,12 +114,12 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
       {renderSchemaSection(
         'Request',
         requestSchema,
-        'Nenhum corpo JSON capturado na requisição'
+        'Sem dados de requisição'
       )}
       {renderSchemaSection(
         'Response',
         responseSchema,
-        'Nenhum corpo JSON capturado na resposta'
+        'Sem resposta capturada'
       )}
     </div>
   );

@@ -137,12 +137,67 @@ bodyFormatted = request.response.body ?? null;
     try {
       const sanitized = sanitizerService.sanitizeRequest(request, settings);
       return {
-        requestSchema: sanitized.requestSchema ?? null,
-        responseSchema: sanitized.responseSchema ?? null
+        requestSchema: this.buildRequestSkeleton(request, sanitized.requestSchema),
+        responseSchema: this.buildResponseSkeleton(request, sanitized.responseSchema)
       };
     } catch {
       return { requestSchema: null, responseSchema: null };
     }
+  }
+
+  private static buildRequestSkeleton(request: CapturedRequest, bodySchema: SchemaNode | undefined): SchemaNode {
+    const properties: Record<string, SchemaNode> = {
+      method: { type: 'string' },
+      url: { type: 'string' },
+      headers: { type: 'object', properties: this.headersToSchemaNode(request.request.headers) }
+    };
+
+    if (request.request.queryParameters && request.request.queryParameters.length > 0) {
+      properties.queryParameters = {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { name: { type: 'string' }, value: { type: 'string' } }
+        }
+      };
+    }
+
+    properties.body = this.bodyToSchemaNode(request.request.body, bodySchema);
+
+    return { type: 'object', properties };
+  }
+
+  private static buildResponseSkeleton(request: CapturedRequest, bodySchema: SchemaNode | undefined): SchemaNode | null {
+    if (!request.response) {
+      return null;
+    }
+
+    return {
+      type: 'object',
+      properties: {
+        status: { type: 'integer' },
+        headers: { type: 'object', properties: this.headersToSchemaNode(request.response.headers) },
+        body: this.bodyToSchemaNode(request.response.body, bodySchema)
+      }
+    };
+  }
+
+  private static bodyToSchemaNode(body: string | null | undefined, inferred: SchemaNode | undefined): SchemaNode {
+    if (inferred) {
+      return inferred;
+    }
+    if (!body || body.trim().length === 0) {
+      return { type: 'null' };
+    }
+    return { type: 'raw' };
+  }
+
+  private static headersToSchemaNode(headers: Record<string, string>): Record<string, SchemaNode> {
+    const properties: Record<string, SchemaNode> = {};
+    for (const key of Object.keys(headers)) {
+      properties[key] = { type: 'string' };
+    }
+    return properties;
   }
 
   static generateInspectorView(
