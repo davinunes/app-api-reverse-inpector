@@ -7,6 +7,7 @@ interface WorkspaceViewProps {
   onRemoveItem: (itemId: WorkspaceItemId) => void;
   onRenameItem: (itemId: WorkspaceItemId, newTitle: string) => void;
   onReorder: (sourceIndex: number, destinationIndex: number) => void;
+  onMerge: () => void;
   getRequestData: (requestId: string) => { method: string; url: string; status?: number } | undefined;
   style?: React.CSSProperties;
 }
@@ -16,6 +17,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   onRemoveItem,
   onRenameItem,
   onReorder,
+  onMerge,
   getRequestData
 }) => {
   const [editingId, setEditingId] = useState<WorkspaceItemId | null>(null);
@@ -83,6 +85,9 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
     <div style={styles.container}>
       <div style={styles.header}>
         <h3 style={styles.title}>Workspace ({items.length})</h3>
+        <button style={styles.mergeButton} onClick={onMerge} title="Mesclar schemas de todas as requisições">
+          ⚡ Merge
+        </button>
       </div>
       <div style={styles.list}>
         {items.map((item, _index) => {
@@ -183,6 +188,10 @@ const styles: Record<string, React.CSSProperties> = {
     maxWidth: 450
   },
   header: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
     padding: '12px 16px',
     borderBottom: '1px solid #e0e0e0',
     backgroundColor: '#f8f9fa'
@@ -192,6 +201,17 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '14px',
     fontWeight: 600,
     color: '#333'
+  },
+  mergeButton: {
+    padding: '5px 10px',
+    backgroundColor: '#1a73e8',
+    border: 'none',
+    borderRadius: '4px',
+    color: 'white',
+    fontSize: '12px',
+    fontWeight: 500,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap'
   },
   list: {
     flex: 1,

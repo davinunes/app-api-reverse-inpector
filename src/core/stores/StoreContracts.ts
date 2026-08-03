@@ -1,5 +1,6 @@
 import type { RequestId, CapturedRequest, WorkspaceItemId, WorkspaceItem } from '../models';
 import type { Session, SessionSummary } from '../models';
+import type { SchemaNode } from '../schema/SchemaModels';
 
 export type { RequestId, WorkspaceItemId, CapturedRequest, WorkspaceItem } from '../models';
 export type { Session, SessionSummary } from '../models';
@@ -44,4 +45,16 @@ export interface SettingsStoreState {
   readonly hideAuthorization: boolean;
   readonly hideCookies: boolean;
   readonly ignoredDomains: readonly string[];
+}
+
+export interface MergeResult {
+  readonly requestSchema: SchemaNode | null;
+  readonly responseSchema: SchemaNode | null;
+  readonly itemCount: number;
+  readonly headers: Readonly<Record<string, string>>;
+}
+
+export interface MergeStoreState {
+  readonly isOpen: boolean;
+  readonly result: MergeResult | null;
 }

@@ -3,7 +3,11 @@ import { eventDispatcher } from '../events/EventDispatcher';
 import { captureService } from '../services/CaptureService';
 import { workspaceService } from '../services/WorkspaceService';
 import { SessionService } from '../services/SessionService';
+import { MergeService } from '../services/MergeService';
 import { useInspectorStore } from '../stores/InspectorStore';
+import { useWorkspaceStore } from '../stores/WorkspaceStore';
+import { useCaptureStore } from '../stores/CaptureStore';
+import { useMergeStore } from '../stores/MergeStore';
 
 type CommandHandler<C extends AppCommand> = (command: C) => void;
 
@@ -91,6 +95,14 @@ function setupCommandHandlers(): void {
 
   commandBus.registerHandler('ExportWorkspace', () => {
     eventDispatcher.dispatch({ type: 'ExportStarted' });
+  });
+
+  commandBus.registerHandler('MergeWorkspace', () => {
+    const workspace = useWorkspaceStore.getState();
+    const capture = useCaptureStore.getState();
+    const items = workspace.itemIds.map((id) => workspace.items[id]);
+    const result = MergeService.mergeWorkspaceItems(items, capture.requests);
+    useMergeStore.getState().openMerge(result);
   });
 
   commandBus.registerHandler('UpdateSettings', () => {

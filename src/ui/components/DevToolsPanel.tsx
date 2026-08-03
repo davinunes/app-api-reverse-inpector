@@ -7,6 +7,7 @@ import { Toolbar } from './Toolbar';
 import type { ExportFormat } from './Toolbar';
 import { RequestList } from './RequestList';
 import { WorkspaceView } from './WorkspaceView';
+import { MergeView } from './MergeView';
 import { Inspector } from './inspector';
 import { Timeline } from './Timeline';
 import { History } from './History';
@@ -80,6 +81,10 @@ export const DevToolsPanel: React.FC = () => {
 
   const handleReorderWorkspace = useCallback((sourceIndex: number, destinationIndex: number) => {
     sendCommand({ type: 'ReorderWorkspace', payload: { sourceIndex, destinationIndex } });
+  }, []);
+
+  const handleMergeWorkspace = useCallback(() => {
+    sendCommand({ type: 'MergeWorkspace' });
   }, []);
 
   const getRequestData = useCallback((requestId: string) => {
@@ -205,6 +210,7 @@ export const DevToolsPanel: React.FC = () => {
                       onRemoveItem={handleRemoveFromWorkspace}
                       onRenameItem={handleRenameWorkspaceItem}
                       onReorder={handleReorderWorkspace}
+                      onMerge={handleMergeWorkspace}
                       getRequestData={getRequestData}
                     />
                   </div>
@@ -215,6 +221,7 @@ export const DevToolsPanel: React.FC = () => {
                   onRemoveItem={handleRemoveFromWorkspace}
                   onRenameItem={handleRenameWorkspaceItem}
                   onReorder={handleReorderWorkspace}
+                  onMerge={handleMergeWorkspace}
                   getRequestData={getRequestData}
                 />
               )}
@@ -247,6 +254,7 @@ export const DevToolsPanel: React.FC = () => {
           </div>
         )}
       </div>
+      <MergeView />
     </div>
   );
 };
