@@ -37,10 +37,16 @@ export interface InspectorViewData {
   overview: OverviewData;
   request: RequestViewData;
   response: ResponseViewData;
-  schema: SchemaNode | null;
+  requestSchema: SchemaNode | null;
+  responseSchema: SchemaNode | null;
   raw: {
     request: CapturedRequest;
   };
+}
+
+export interface SchemaViewData {
+  requestSchema: SchemaNode | null;
+  responseSchema: SchemaNode | null;
 }
 
 /**
@@ -127,12 +133,15 @@ bodyFormatted = request.response.body ?? null;
 
   static generateSchema(request: CapturedRequest, sanitizerService: {
     sanitizeRequest: (request: CapturedRequest, settings: SettingsStoreState) => SanitizedRequest;
-  }, settings: SettingsStoreState): SchemaNode | null {
+  }, settings: SettingsStoreState): SchemaViewData {
     try {
       const sanitized = sanitizerService.sanitizeRequest(request, settings);
-      return sanitized.responseSchema ?? sanitized.requestSchema ?? null;
+      return {
+        requestSchema: sanitized.requestSchema ?? null,
+        responseSchema: sanitized.responseSchema ?? null
+      };
     } catch {
-      return null;
+      return { requestSchema: null, responseSchema: null };
     }
   }
 
@@ -143,11 +152,13 @@ bodyFormatted = request.response.body ?? null;
     },
     settings: SettingsStoreState
   ): InspectorViewData {
+    const schema = this.generateSchema(request, sanitizerService, settings);
     return {
       overview: this.generateOverview(request),
       request: this.generateRequestView(request),
       response: this.generateResponseView(request),
-      schema: this.generateSchema(request, sanitizerService, settings),
+      requestSchema: schema.requestSchema,
+      responseSchema: schema.responseSchema,
       raw: { request }
     };
   }

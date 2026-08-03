@@ -147,7 +147,7 @@ describe('InspectorService', () => {
       sanitizeRequest: vi.fn().mockReturnValue({ requestSchema: null, responseSchema: null, sanitizedHeaders: {} })
     };
 
-    it('should return response schema when present', () => {
+    it('should return both request and response schema when present', () => {
       const requestSchema = { type: 'object' as const, properties: { a: { type: 'string' as const } } };
       const responseSchema = { type: 'array' as const, items: { type: 'number' as const } };
       fakeSanitizer.sanitizeRequest.mockReturnValue({
@@ -158,7 +158,8 @@ describe('InspectorService', () => {
 
       const schema = InspectorService.generateSchema(createMockRequest(), fakeSanitizer, createMockSettings());
 
-      expect(schema).toEqual(responseSchema);
+      expect(schema.requestSchema).toEqual(requestSchema);
+      expect(schema.responseSchema).toEqual(responseSchema);
     });
 
     it('should return request schema when no response schema', () => {
@@ -171,17 +172,33 @@ describe('InspectorService', () => {
 
       const schema = InspectorService.generateSchema(createMockRequest(), fakeSanitizer, createMockSettings());
 
-      expect(schema).toEqual(requestSchema);
+      expect(schema.requestSchema).toEqual(requestSchema);
+      expect(schema.responseSchema).toBeNull();
     });
 
-    it('should return null when sanitizer throws', () => {
+    it('should return response schema when no request schema', () => {
+      const responseSchema = { type: 'array' as const, items: { type: 'number' as const } };
+      fakeSanitizer.sanitizeRequest.mockReturnValue({
+        requestSchema: undefined,
+        responseSchema,
+        sanitizedHeaders: {}
+      });
+
+      const schema = InspectorService.generateSchema(createMockRequest(), fakeSanitizer, createMockSettings());
+
+      expect(schema.requestSchema).toBeNull();
+      expect(schema.responseSchema).toEqual(responseSchema);
+    });
+
+    it('should return null schemas when sanitizer throws', () => {
       fakeSanitizer.sanitizeRequest.mockImplementation(() => {
         throw new Error('boom');
       });
 
       const schema = InspectorService.generateSchema(createMockRequest(), fakeSanitizer, createMockSettings());
 
-      expect(schema).toBeNull();
+      expect(schema.requestSchema).toBeNull();
+      expect(schema.responseSchema).toBeNull();
     });
   });
 
@@ -196,8 +213,22 @@ describe('InspectorService', () => {
       expect(view.overview.method).toBe('GET');
       expect(view.request.body).toBeNull();
       expect(view.response.status).toBe(200);
-      expect(view.schema).toBeNull();
+      expect(view.requestSchema).toBeNull();
+      expect(view.responseSchema).toBeNull();
       expect(view.raw.request).toBeDefined();
+    });
+
+    it('should include both schemas in the assembled view', () => {
+      const requestSchema = { type: 'object' as const, properties: { name: { type: 'string' as const } } };
+      const responseSchema = { type: 'object' as const, properties: { id: { type: 'integer' as const } } };
+      const fakeSanitizer = {
+        sanitizeRequest: vi.fn().mockReturnValue({ requestSchema, responseSchema, sanitizedHeaders: {} })
+      };
+
+      const view = InspectorService.generateInspectorView(createMockRequest(), fakeSanitizer, createMockSettings());
+
+      expect(view.requestSchema).toEqual(requestSchema);
+      expect(view.responseSchema).toEqual(responseSchema);
     });
   });
 });

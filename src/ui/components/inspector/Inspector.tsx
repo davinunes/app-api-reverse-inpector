@@ -54,7 +54,7 @@ export const Inspector: React.FC<InspectorProps> = ({ onClose, style }) => {
     { id: 'overview', label: 'Overview' },
     { id: 'request', label: 'Request' },
     { id: 'response', label: 'Response', disabled: !viewData?.response || viewData.response.status === 0 },
-    { id: 'schema', label: 'Schema', disabled: !viewData?.schema },
+    { id: 'schema', label: 'Schema', disabled: !viewData?.requestSchema && !viewData?.responseSchema },
     { id: 'raw', label: 'Raw' }
   ];
 
@@ -104,7 +104,12 @@ export const Inspector: React.FC<InspectorProps> = ({ onClose, style }) => {
         {activeTab === 'overview' && <OverviewTab data={viewData?.overview ?? null} />}
         {activeTab === 'request' && <RequestTab data={viewData?.request ?? null} expandedSections={expandedSections} onToggleSection={handleToggleSection} />}
         {activeTab === 'response' && <ResponseTab data={viewData?.response ?? null} expandedSections={expandedSections} onToggleSection={handleToggleSection} />}
-        {activeTab === 'schema' && <SchemaTab schema={viewData?.schema ?? null} />}
+        {activeTab === 'schema' && (
+          <SchemaTab
+            requestSchema={viewData?.requestSchema ?? null}
+            responseSchema={viewData?.responseSchema ?? null}
+          />
+        )}
         {activeTab === 'raw' && <RawTab request={viewData?.raw.request ?? null} />}
       </div>
     </div>

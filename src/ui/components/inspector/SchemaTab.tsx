@@ -2,18 +2,12 @@ import React from 'react';
 import type { SchemaNode } from '../../../core/schema/SchemaModels';
 
 interface SchemaTabProps {
-  schema: SchemaNode | null;
+  requestSchema: SchemaNode | null;
+  responseSchema: SchemaNode | null;
 }
 
-export const SchemaTab: React.FC<SchemaTabProps> = ({ schema }) => {
-  if (!schema) {
-    return (
-      <div style={styles.empty}>
-        <p>Schema não disponível para esta requisição</p>
-        <p style={styles.hint}>O schema será gerado automaticamente a partir do corpo da resposta JSON</p>
-      </div>
-    );
-  }
+export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSchema }) => {
+  const hasAnySchema = Boolean(requestSchema) || Boolean(responseSchema);
 
   const renderNode = (node: SchemaNode, depth: number = 0, key: string = 'root'): React.ReactNode => {
     const indent = depth * 20;
@@ -84,11 +78,43 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ schema }) => {
     );
   };
 
+  const renderSchemaSection = (title: string, schema: SchemaNode | null, emptyMessage: string) => (
+    <div style={styles.section}>
+      <div style={styles.sectionHeader}>
+        <span style={styles.sectionTitle}>{title}</span>
+        {!schema && <span style={styles.emptyBadge}>Sem corpo JSON</span>}
+      </div>
+      <div style={styles.sectionContent}>
+        {schema ? (
+          <div style={styles.schemaContainer}>{renderNode(schema)}</div>
+        ) : (
+          <div style={styles.emptyContent}>{emptyMessage}</div>
+        )}
+      </div>
+    </div>
+  );
+
+  if (!hasAnySchema) {
+    return (
+      <div style={styles.empty}>
+        <p>Schema não disponível para esta requisição</p>
+        <p style={styles.hint}>O schema é gerado automaticamente a partir dos corpos JSON de request e response</p>
+      </div>
+    );
+  }
+
   return (
     <div style={styles.container}>
-      <div style={styles.schemaContainer}>
-        {renderNode(schema)}
-      </div>
+      {renderSchemaSection(
+        'Request',
+        requestSchema,
+        'Nenhum corpo JSON capturado na requisição'
+      )}
+      {renderSchemaSection(
+        'Response',
+        responseSchema,
+        'Nenhum corpo JSON capturado na resposta'
+      )}
     </div>
   );
 };
@@ -97,10 +123,7 @@ const styles: Record<string, React.CSSProperties> = {
   container: {
     padding: '16px',
     overflow: 'auto',
-    height: '100%',
-    fontFamily: '"Monaco", "Menlo", "Ubuntu Mono", monospace',
-    fontSize: '13px',
-    lineHeight: '1.6'
+    height: '100%'
   },
   empty: {
     display: 'flex',
@@ -117,12 +140,52 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '13px',
     color: '#a0a0a0'
   },
+  section: {
+    marginBottom: '16px',
+    border: '1px solid #e0e0e0',
+    borderRadius: '8px',
+    backgroundColor: '#fff',
+    overflow: 'hidden'
+  },
+  sectionHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '12px 16px',
+    backgroundColor: '#f8f9fa',
+    borderBottom: '1px solid #e0e0e0'
+  },
+  sectionTitle: {
+    flex: 1,
+    fontSize: '13px',
+    fontWeight: 600,
+    color: '#333'
+  },
+  emptyBadge: {
+    fontSize: '11px',
+    color: '#80868b',
+    padding: '2px 6px',
+    backgroundColor: '#f1f3f4',
+    borderRadius: '10px'
+  },
+  sectionContent: {
+    padding: '16px'
+  },
+  emptyContent: {
+    padding: '24px',
+    textAlign: 'center',
+    color: '#80868b',
+    fontStyle: 'italic'
+  },
   schemaContainer: {
     backgroundColor: '#1e1e1e',
     color: '#d4d4d4',
     borderRadius: '8px',
     padding: '16px',
-    overflow: 'auto'
+    overflow: 'auto',
+    fontFamily: '"Monaco", "Menlo", "Ubuntu Mono", monospace',
+    fontSize: '13px',
+    lineHeight: '1.6'
   },
   node: {
     display: 'flex',
