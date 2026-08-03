@@ -316,6 +316,85 @@ describe('SanitizerService', () => {
     });
   });
 
+  describe('sanitizeRequest - MimeType Fallback', () => {
+    it('should infer response schema when mimeType is empty but content-type header is json', () => {
+      const request = createMockRequest({
+        request: {
+          headers: { 'content-type': 'application/json' },
+          body: '{"name":"John"}',
+          mimeType: '',
+          size: 16
+        },
+        response: {
+          ...createMockRequest().response!,
+          mimeType: ''
+        }
+      });
+      const result = SanitizerService.sanitizeRequest(request, defaultSettings);
+
+      expect(result.requestSchema?.type).toBe('object');
+      expect(result.requestSchema?.properties?.name?.type).toBe('string');
+    });
+
+    it('should infer request schema when mimeType is undefined but body parses as json', () => {
+      const request = createMockRequest({
+        request: {
+          headers: {},
+          body: '{"page":1,"limit":10}',
+          mimeType: undefined,
+          size: 20
+        }
+      });
+      const result = SanitizerService.sanitizeRequest(request, defaultSettings);
+
+      expect(result.requestSchema?.type).toBe('object');
+      expect(result.requestSchema?.properties?.page?.type).toBe('integer');
+    });
+
+    it('should not infer schema when content-type is not json', () => {
+      const request = createMockRequest({
+        request: {
+          headers: { 'content-type': 'text/plain' },
+          body: 'plain text body',
+          mimeType: 'text/plain',
+          size: 14
+        },
+        response: {
+          ...createMockRequest().response!,
+          headers: { 'content-type': 'text/html' },
+          body: '<html><body>hi</body></html>',
+          mimeType: 'text/html',
+          size: 20
+        }
+      });
+      const result = SanitizerService.sanitizeRequest(request, defaultSettings);
+
+      expect(result.requestSchema).toBeUndefined();
+      expect(result.responseSchema).toBeUndefined();
+    });
+
+    it('should not infer schema for empty body', () => {
+      const request = createMockRequest({
+        request: {
+          headers: { 'content-type': 'application/json' },
+          body: null,
+          mimeType: 'application/json',
+          size: 0
+        },
+        response: {
+          ...createMockRequest().response!,
+          body: '',
+          mimeType: 'application/json',
+          size: 0
+        }
+      });
+      const result = SanitizerService.sanitizeRequest(request, defaultSettings);
+
+      expect(result.requestSchema).toBeUndefined();
+      expect(result.responseSchema).toBeUndefined();
+    });
+  });
+
   describe('mergeSchemas', () => {
     it('should merge identical schemas', () => {
       const schema1: SanitizedRequest = {

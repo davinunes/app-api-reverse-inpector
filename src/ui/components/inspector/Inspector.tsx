@@ -54,7 +54,7 @@ export const Inspector: React.FC<InspectorProps> = ({ onClose, style }) => {
     { id: 'overview', label: 'Overview' },
     { id: 'request', label: 'Request' },
     { id: 'response', label: 'Response', disabled: !viewData?.response || viewData.response.status === 0 },
-    { id: 'schema', label: 'Schema', disabled: !viewData?.requestSchema && !viewData?.responseSchema },
+    { id: 'schema', label: 'Schema' },
     { id: 'raw', label: 'Raw' }
   ];
 

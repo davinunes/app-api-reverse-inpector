@@ -42,22 +42,18 @@ export class SanitizerService {
     let requestSchema: SchemaNode | undefined;
     let responseSchema: SchemaNode | undefined;
 
-    if (request.request.body && request.request.mimeType?.includes('json')) {
-      try {
-        const parsed = JSON.parse(request.request.body);
-        requestSchema = this.inferSchema(parsed);
-      } catch {
-        // Invalid JSON, skip schema inference
-      }
+    const requestJson = this.resolveJsonBody(request.request.body, request.request.mimeType, request.request.headers);
+    if (requestJson) {
+      requestSchema = this.inferSchema(requestJson);
     }
 
-    if (request.response?.body && request.response.mimeType?.includes('json')) {
-      try {
-        const parsed = JSON.parse(request.response.body);
-        responseSchema = this.inferSchema(parsed);
-      } catch {
-        // Invalid JSON, skip schema inference
-      }
+    const responseJson = this.resolveJsonBody(
+      request.response?.body,
+      request.response?.mimeType,
+      request.response?.headers ?? {}
+    );
+    if (responseJson) {
+      responseSchema = this.inferSchema(responseJson);
     }
 
     return {
@@ -95,6 +91,41 @@ export class SanitizerService {
       responseSchema: mergedResponseSchema,
       sanitizedHeaders: mergedHeaders
     };
+  }
+
+  private static resolveJsonBody(
+    body: string | null | undefined,
+    mimeType: string | undefined,
+    headers: Record<string, string>
+  ): unknown | null {
+    if (!body || body.trim().length === 0) {
+      return null;
+    }
+
+    const effectiveMimeType = mimeType || this.getContentTypeFromHeaders(headers) || '';
+
+    if (effectiveMimeType && !effectiveMimeType.toLowerCase().includes('json')) {
+      return null;
+    }
+
+    try {
+      const parsed: unknown = JSON.parse(body);
+      if (parsed === null || (typeof parsed !== 'object' && typeof parsed !== 'string')) {
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  private static getContentTypeFromHeaders(headers: Record<string, string>): string | undefined {
+    for (const [key, value] of Object.entries(headers)) {
+      if (key.toLowerCase() === 'content-type') {
+        return value;
+      }
+    }
+    return undefined;
   }
 
   private static inferSchema(value: unknown, depth: number = 0): SchemaNode {
