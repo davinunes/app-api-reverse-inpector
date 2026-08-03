@@ -60,6 +60,8 @@ describe('SessionService', () => {
       expect(session.name).toBe('My session');
       expect(session.totalRequests).toBe(1);
       expect(session.totalSize).toBe(25);
+      expect(session.requests).toHaveLength(1);
+      expect(session.requests?.[0].id).toBe('req-1');
       expect(useSessionStore.getState().activeSessionId).toBe(session.id);
       expect(chrome.storage.local.set).toHaveBeenCalled();
     });
@@ -77,7 +79,7 @@ describe('SessionService', () => {
       expect(session.totalSize).toBe(15);
     });
 
-    it('should include workspace item ids in the session', async () => {
+    it('should include workspace items in the session', async () => {
       useCaptureStore.getState().addRequest(createMockRequest({ id: 'req-1' }));
       useWorkspaceStore.setState({
         items: { 'ws-1': { id: 'ws-1', requestId: 'req-1', title: 'GET /users', order: 0 } },
@@ -88,6 +90,8 @@ describe('SessionService', () => {
       const session = await SessionService.saveSession('With workspace');
 
       expect(session.workspaceItemIds).toEqual(['ws-1']);
+      expect(session.workspaceItems).toHaveLength(1);
+      expect(session.workspaceItems?.[0].id).toBe('ws-1');
     });
   });
 
@@ -143,6 +147,23 @@ describe('SessionService', () => {
       expect(useCaptureStore.getState().requestIds).toHaveLength(0);
       expect(useWorkspaceStore.getState().itemIds).toHaveLength(0);
       expect(useSessionStore.getState().activeSessionId).toBe('session-1');
+    });
+
+    it('should restore captured requests and workspace items from the session', async () => {
+      const request = createMockRequest({ id: 'req-1' });
+      const item = { id: 'ws-1', requestId: 'req-1', title: 'GET /users', order: 0 };
+      const session: ReturnType<typeof createMockSession> = {
+        ...createMockSession(),
+        requests: [request],
+        workspaceItems: [item]
+      };
+      useSessionStore.getState().addSession(session);
+
+      await SessionService.loadSessionToCapture('session-1');
+
+      expect(useCaptureStore.getState().requests['req-1']).toBeDefined();
+      expect(useCaptureStore.getState().requests['req-1'].url).toBe(request.url);
+      expect(useWorkspaceStore.getState().items['ws-1']).toEqual(item);
     });
 
     it('should do nothing for a missing session', async () => {

@@ -62,6 +62,13 @@ export const DevToolsPanel: React.FC = () => {
     sendCommand({ type: 'ExportWorkspace', payload: { format } });
   }, []);
 
+  const handleSaveSession = useCallback(() => {
+    const name = window.prompt('Nome da sessão:');
+    if (name && name.trim()) {
+      sendCommand({ type: 'SaveSession', payload: { name: name.trim() } });
+    }
+  }, []);
+
   const handleSelectRequest = useCallback((requestId: RequestId) => {
     setSelectedRequestId(requestId);
     sendCommand({ type: 'OpenInspector', payload: { requestId } });
@@ -148,6 +155,7 @@ export const DevToolsPanel: React.FC = () => {
         onPauseCapture={handlePauseCapture}
         onClearSession={handleClearSession}
         onExport={handleExport}
+        onSaveSession={handleSaveSession}
         requestCount={requestCount}
       />
       <div style={styles.tabBar}>

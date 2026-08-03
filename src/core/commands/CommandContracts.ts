@@ -23,5 +23,6 @@ export type AppCommand =
   | { type: 'UpdateSettings'; payload: Partial<SettingsStoreState> }
 
   | { type: 'LoadSession'; payload: { sessionId: string } }
+  | { type: 'SaveSession'; payload: { name: string } }
   | { type: 'DeleteSession'; payload: { sessionId: string } }
   | { type: 'RenameSession'; payload: { sessionId: string; name: string } };

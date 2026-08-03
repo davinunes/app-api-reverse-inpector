@@ -9,6 +9,7 @@ interface ToolbarProps {
   onPauseCapture: () => void;
   onClearSession: () => void;
   onExport: (format: ExportFormat) => void;
+  onSaveSession: () => void;
   requestCount: number;
 }
 
@@ -19,6 +20,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onPauseCapture,
   onClearSession,
   onExport,
+  onSaveSession,
   requestCount
 }) => {
   return (
@@ -40,6 +42,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         )}
         <button style={styles.clearButton} onClick={onClearSession} disabled={requestCount === 0}>
           🗑 Limpar
+        </button>
+        <button style={styles.saveButton} onClick={onSaveSession} disabled={requestCount === 0} title="Salvar fluxo como sessão">
+          💾 Salvar
         </button>
       </div>
       <div style={styles.rightSection}>
@@ -121,6 +126,16 @@ const styles: Record<string, React.CSSProperties> = {
     border: '1px solid #dadce0',
     borderRadius: '4px',
     cursor: 'pointer',
+    fontSize: '13px'
+  },
+  saveButton: {
+    padding: '8px 16px',
+    backgroundColor: '#34a853',
+    color: 'white',
+    border: 'none',
+    borderRadius: '4px',
+    cursor: 'pointer',
+    fontWeight: 500,
     fontSize: '13px'
   },
   statusBadge: {

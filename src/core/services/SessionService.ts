@@ -76,7 +76,9 @@ export class SessionService {
       workspaceItemIds,
       totalRequests: requestIds.length,
       totalSize,
-      duration: sessionDuration
+      duration: sessionDuration,
+      requests: Object.values(captureState.requests),
+      workspaceItems: Object.values(workspaceState.items)
     };
 
     const currentSessions = useSessionStore.getState().sessions;
@@ -141,13 +143,23 @@ export class SessionService {
   static async loadSessionToCapture(sessionId: string): Promise<void> {
     const session = useSessionStore.getState().sessions[sessionId];
     if (!session) return;
-    
+
     // Clear current capture
     useCaptureStore.getState().clearSession();
     useWorkspaceStore.getState().clearWorkspace();
-    
-    // Note: In a real implementation, we'd need to restore the actual request data
-    // For now, we just set the active session
+
+    // Restore captured requests
+    const requests = session.requests ?? [];
+    for (const request of requests) {
+      useCaptureStore.getState().addRequest(request);
+    }
+
+    // Restore workspace items
+    const workspaceItems = session.workspaceItems ?? [];
+    for (const item of workspaceItems) {
+      useWorkspaceStore.getState().addItem(item);
+    }
+
     useSessionStore.getState().setActiveSession(sessionId);
   }
 

@@ -47,11 +47,20 @@ export interface SettingsStoreState {
   readonly ignoredDomains: readonly string[];
 }
 
-export interface MergeResult {
+export interface MergeEndpointGroup {
+  readonly method: string;
+  readonly path: string;
+  readonly url: string;
+  readonly itemCount: number;
   readonly requestSchema: SchemaNode | null;
   readonly responseSchema: SchemaNode | null;
-  readonly itemCount: number;
   readonly headers: Readonly<Record<string, string>>;
+}
+
+export interface MergeResult {
+  readonly groups: readonly MergeEndpointGroup[];
+  readonly itemCount: number;
+  readonly groupCount: number;
 }
 
 export interface MergeStoreState {

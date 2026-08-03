@@ -4,16 +4,25 @@ import type { MergeResult } from './StoreContracts';
 import { eventDispatcher } from '../events/EventDispatcher';
 
 const makeResult = (overrides: Partial<MergeResult> = {}): MergeResult => ({
-  requestSchema: null,
-  responseSchema: {
-    type: 'object',
-    properties: {
-      id: { type: 'integer' },
-      email: { type: 'string', format: 'email', isOptional: true }
+  groups: [
+    {
+      method: 'GET',
+      path: '/users',
+      url: 'https://api.example.com/users',
+      itemCount: 2,
+      requestSchema: null,
+      responseSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer' },
+          email: { type: 'string', format: 'email', isOptional: true }
+        }
+      },
+      headers: {}
     }
-  },
+  ],
   itemCount: 2,
-  headers: {},
+  groupCount: 1,
   ...overrides
 });
 

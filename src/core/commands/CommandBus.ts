@@ -113,6 +113,10 @@ function setupCommandHandlers(): void {
     await SessionService.loadSessionToCapture(cmd.payload.sessionId);
   });
 
+  commandBus.registerHandler('SaveSession', async (cmd) => {
+    await SessionService.saveSession(cmd.payload.name);
+  });
+
   commandBus.registerHandler('DeleteSession', async (cmd) => {
     await SessionService.deleteSession(cmd.payload.sessionId);
   });
