@@ -95,6 +95,25 @@ describe('MarkdownExporter', () => {
     expect(content).toContain('**Tamanho Request:**');
   });
 
+  it('should render optional schema properties with a question mark', async () => {
+    const request = createMockRequest({
+      response: {
+        status: 200,
+        statusText: 'OK',
+        headers: { 'content-type': 'application/json' },
+        body: '{"id":1,"users":[{"name":"a","email":"a@example.com"},{"name":"b"}]}',
+        mimeType: 'application/json',
+        size: 100
+      }
+    });
+
+    const result = await exporter.export(makeWorkspace(), makeCapture(request), null as never, createMockSettings());
+    const content = result.content as string;
+
+    expect(content).toContain('```ts');
+    expect(content).toContain('email?:');
+  });
+
   it('should not include request headers section when none exist', async () => {
     const request = createMockRequest({
       request: { headers: {}, body: null, mimeType: 'application/json', size: 0 }

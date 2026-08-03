@@ -429,7 +429,7 @@ describe('SanitizerService', () => {
     });
   });
 
-  describe('mergeSchemas', () => {
+  describe('mergeSanitizedRequests', () => {
     it('should merge identical schemas', () => {
       const schema1: SanitizedRequest = {
         requestSchema: undefined,
@@ -442,7 +442,7 @@ describe('SanitizerService', () => {
         sanitizedHeaders: {}
       };
 
-      const result = SanitizerService.mergeSchemas([schema1, schema2]);
+      const result = SanitizerService.mergeSanitizedRequests([schema1, schema2]);
       
       expect(result.responseSchema?.properties?.id?.type).toBe('integer');
       expect(result.responseSchema?.properties?.name?.type).toBe('string');
@@ -460,7 +460,7 @@ describe('SanitizerService', () => {
         sanitizedHeaders: {}
       };
 
-      const result = SanitizerService.mergeSchemas([schema1, schema2]);
+      const result = SanitizerService.mergeSanitizedRequests([schema1, schema2]);
       
       expect(result.responseSchema?.properties?.name?.isOptional).toBe(true);
     });
@@ -477,7 +477,7 @@ describe('SanitizerService', () => {
         sanitizedHeaders: {}
       };
 
-      const result = SanitizerService.mergeSchemas([schema1, schema2]);
+      const result = SanitizerService.mergeSanitizedRequests([schema1, schema2]);
       
       expect(result.responseSchema?.properties?.email?.isOptional).toBe(true);
       expect(result.responseSchema?.properties?.email?.format).toBe('email');
@@ -495,7 +495,7 @@ describe('SanitizerService', () => {
         sanitizedHeaders: {}
       };
 
-      const result = SanitizerService.mergeSchemas([schema1, schema2]);
+      const result = SanitizerService.mergeSanitizedRequests([schema1, schema2]);
       
       expect(result.responseSchema?.properties?.id?.type).toBe('unknown');
     });
@@ -512,9 +512,119 @@ describe('SanitizerService', () => {
         sanitizedHeaders: {}
       };
 
-      const result = SanitizerService.mergeSchemas([schema1, schema2]);
+      const result = SanitizerService.mergeSanitizedRequests([schema1, schema2]);
       
       expect(result.responseSchema?.properties?.items?.items?.properties?.name?.isOptional).toBe(true);
+    });
+  });
+
+  describe('mergeSchemas', () => {
+    it('should merge identical schemas', () => {
+      const schema1: SchemaNode = {
+        type: 'object',
+        properties: { id: { type: 'integer' }, name: { type: 'string' } }
+      };
+      const schema2: SchemaNode = {
+        type: 'object',
+        properties: { id: { type: 'integer' }, name: { type: 'string' } }
+      };
+
+      const result = SanitizerService.mergeSchemas([schema1, schema2]);
+
+      expect(result.type).toBe('object');
+      expect((result.properties?.id as SchemaNode).type).toBe('integer');
+      expect((result.properties?.name as SchemaNode).type).toBe('string');
+      expect((result.properties?.id as SchemaNode).isOptional).toBeUndefined();
+    });
+
+    it('should mark a property missing in one schema as optional', () => {
+      const schema1: SchemaNode = {
+        type: 'object',
+        properties: { id: { type: 'integer' }, name: { type: 'string' } }
+      };
+      const schema2: SchemaNode = {
+        type: 'object',
+        properties: { id: { type: 'integer' } }
+      };
+
+      const result = SanitizerService.mergeSchemas([schema1, schema2]);
+
+      expect((result.properties?.name as SchemaNode).isOptional).toBe(true);
+      expect((result.properties?.id as SchemaNode).isOptional).toBeUndefined();
+    });
+
+    it('should add a property present only in the second schema as optional', () => {
+      const schema1: SchemaNode = {
+        type: 'object',
+        properties: { id: { type: 'integer' } }
+      };
+      const schema2: SchemaNode = {
+        type: 'object',
+        properties: { id: { type: 'integer' }, email: { type: 'string', format: 'email' } }
+      };
+
+      const result = SanitizerService.mergeSchemas([schema1, schema2]);
+
+      expect((result.properties?.email as SchemaNode).isOptional).toBe(true);
+      expect((result.properties?.email as SchemaNode).format).toBe('email');
+    });
+
+    it('should resolve conflicting types to unknown', () => {
+      const schema1: SchemaNode = {
+        type: 'object',
+        properties: { id: { type: 'integer' } }
+      };
+      const schema2: SchemaNode = {
+        type: 'object',
+        properties: { id: { type: 'string' } }
+      };
+
+      const result = SanitizerService.mergeSchemas([schema1, schema2]);
+
+      expect((result.properties?.id as SchemaNode).type).toBe('unknown');
+    });
+
+    it('should merge divergent JSON payloads into a unified schema', () => {
+      const request1 = createMockRequest({
+        response: {
+          status: 200,
+          statusText: 'OK',
+          headers: { 'content-type': 'application/json' },
+          body: '{"id":1,"name":"Alice","email":"alice@example.com","roles":[{"code":"admin","level":1},{"code":"user","level":2,"expiresAt":"2026-01-01T00:00:00Z"}]}',
+          mimeType: 'application/json',
+          size: 200
+        }
+      });
+      const request2 = createMockRequest({
+        response: {
+          status: 200,
+          statusText: 'OK',
+          headers: { 'content-type': 'application/json' },
+          body: '{"id":2,"name":"Bob","active":true,"roles":[{"code":"guest","level":0}]}',
+          mimeType: 'application/json',
+          size: 150
+        }
+      });
+
+      const schema1 = SanitizerService.sanitizeRequest(request1, defaultSettings).responseSchema!;
+      const schema2 = SanitizerService.sanitizeRequest(request2, defaultSettings).responseSchema!;
+
+      const result = SanitizerService.mergeSchemas([schema1, schema2]);
+
+      const props = result.properties as Readonly<Record<string, SchemaNode>>;
+      expect(props.email.isOptional).toBe(true);
+      expect(props.active.isOptional).toBe(true);
+      expect(props.id.type).toBe('integer');
+      expect(props.name.type).toBe('string');
+
+      const rolesItems = props.roles.items as SchemaNode;
+      const rolesProps = rolesItems.properties as Readonly<Record<string, SchemaNode>>;
+      expect(rolesProps.code.type).toBe('string');
+      expect(rolesProps.expiresAt.isOptional).toBe(true);
+    });
+
+    it('should return unknown for empty input', () => {
+      expect(SanitizerService.mergeSchemas([]).type).toBe('unknown');
     });
   });
 
@@ -548,7 +658,7 @@ describe('SanitizerService', () => {
       const originalSchema1 = JSON.parse(JSON.stringify(schema1));
       const originalSchema2 = JSON.parse(JSON.stringify(schema2));
       
-      SanitizerService.mergeSchemas([schema1, schema2]);
+      SanitizerService.mergeSanitizedRequests([schema1, schema2]);
       
       expect(schema1.responseSchema).toEqual(originalSchema1.responseSchema);
       expect(schema2.responseSchema).toEqual(originalSchema2.responseSchema);

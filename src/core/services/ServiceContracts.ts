@@ -1,6 +1,6 @@
 import type { AppCommand } from '../commands/CommandContracts';
 import type { CapturedRequest } from '../models';
-import type { SanitizedRequest } from '../schema/SchemaModels';
+import type { SanitizedRequest, SchemaNode } from '../schema/SchemaModels';
 import type { WorkspaceStoreState, CaptureStoreState, SettingsStoreState, InspectorTab, CaptureStatus } from '../stores/StoreContracts';
 
 export interface IWorkspaceService {
@@ -20,7 +20,7 @@ export interface ICaptureService {
 
 export interface ISanitizerService {
   sanitizeRequest(request: CapturedRequest, settings: SettingsStoreState): SanitizedRequest;
-  mergeSchemas(schemas: readonly SanitizedRequest[]): SanitizedRequest;
+  mergeSchemas(schemas: readonly SchemaNode[]): SchemaNode;
 }
 
 export interface IExportService {

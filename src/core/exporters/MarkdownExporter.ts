@@ -95,16 +95,16 @@ export class MarkdownExporter implements IExporter {
         if (sanitized.responseSchema) {
           lines.push('#### Response Schema');
           lines.push('');
-          lines.push('```json');
-          lines.push(JSON.stringify(this.schemaNodeToJson(sanitized.responseSchema), null, 2));
+          lines.push('```ts');
+          lines.push(this.schemaNodeToMarkdown(sanitized.responseSchema));
           lines.push('```');
           lines.push('');
         }
         if (sanitized.requestSchema) {
           lines.push('#### Request Schema');
           lines.push('');
-          lines.push('```json');
-          lines.push(JSON.stringify(this.schemaNodeToJson(sanitized.requestSchema), null, 2));
+          lines.push('```ts');
+          lines.push(this.schemaNodeToMarkdown(sanitized.requestSchema));
           lines.push('```');
           lines.push('');
         }
@@ -131,24 +131,39 @@ export class MarkdownExporter implements IExporter {
     };
   }
 
-  private schemaNodeToJson(node: SchemaNode): SchemaNode | null {
-    if (!node) return null;
-    
-    let properties: Record<string, SchemaNode> | undefined;
-    if (node.properties) {
-      properties = {};
-      for (const [key, value] of Object.entries(node.properties)) {
-        const converted = this.schemaNodeToJson(value);
-        if (converted) properties[key] = converted;
+  private schemaNodeToMarkdown(node: SchemaNode): string {
+    const lines: string[] = [];
+
+    const render = (n: SchemaNode | null | undefined, key: string | null, depth: number): void => {
+      const pad = '  '.repeat(depth);
+      const optional = n?.isOptional ? '?' : '';
+      const label = key === null ? '' : `${key}${optional}: `;
+
+      if (!n) {
+        lines.push(`${pad}${label}unknown`);
+        return;
       }
-    }
-    
-    return {
-      type: node.type,
-      isOptional: node.isOptional,
-      format: node.format,
-      properties,
-      items: node.items ? this.schemaNodeToJson(node.items) ?? undefined : undefined
+
+      if (n.type === 'object') {
+        lines.push(`${pad}${label}object {`);
+        for (const [childKey, childNode] of Object.entries(n.properties ?? {})) {
+          render(childNode, childKey, depth + 1);
+        }
+        lines.push(`${pad}}`);
+        return;
+      }
+
+      if (n.type === 'array') {
+        lines.push(`${pad}${label}array [`);
+        render(n.items ?? { type: 'unknown' }, 'item', depth + 1);
+        lines.push(`${pad}]`);
+        return;
+      }
+
+      lines.push(`${pad}${label}${n.type}${n.format ? ` (${n.format})` : ''}`);
     };
+
+    render(node, null, 0);
+    return lines.join('\n');
   }
 }

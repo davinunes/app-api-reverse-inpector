@@ -63,7 +63,28 @@ export class SanitizerService {
     };
   }
 
-  static mergeSchemas(schemas: readonly SanitizedRequest[]): SanitizedRequest {
+  /**
+   * Merges multiple schema nodes into a single representative schema.
+   *
+   * Business rules (spec section 6.7):
+   * - Property present in A but not in B -> kept with `isOptional: true`.
+   * - Property present in B but not in A -> added with `isOptional: true`.
+   * - Conflicting types -> `unknown`.
+   * - Same rules applied recursively inside arrays/items (section 6.5).
+   */
+  static mergeSchemas(schemas: readonly SchemaNode[]): SchemaNode {
+    if (schemas.length === 0) {
+      return { type: 'unknown' };
+    }
+
+    let acc = schemas[0];
+    for (let i = 1; i < schemas.length; i++) {
+      acc = SanitizerService.mergeSchemaNodes(acc, schemas[i]);
+    }
+    return acc;
+  }
+
+  static mergeSanitizedRequests(schemas: readonly SanitizedRequest[]): SanitizedRequest {
     if (schemas.length === 0) {
       return { sanitizedHeaders: {} };
     }
@@ -72,15 +93,19 @@ export class SanitizerService {
       return schemas[0];
     }
 
-    const mergedRequestSchema = schemas
+    const requestSchemas = schemas
       .map(s => s.requestSchema)
-      .filter((s): s is SchemaNode => s !== undefined)
-      .reduce((acc, schema) => SanitizerService.mergeSchemaNodes(acc, schema), schemas[0].requestSchema!);
+      .filter((s): s is SchemaNode => s !== undefined);
 
-    const mergedResponseSchema = schemas
+    const responseSchemas = schemas
       .map(s => s.responseSchema)
-      .filter((s): s is SchemaNode => s !== undefined)
-      .reduce((acc, schema) => SanitizerService.mergeSchemaNodes(acc, schema), schemas[0].responseSchema!);
+      .filter((s): s is SchemaNode => s !== undefined);
+
+    const mergedRequestSchema =
+      requestSchemas.length > 0 ? SanitizerService.mergeSchemas(requestSchemas) : undefined;
+
+    const mergedResponseSchema =
+      responseSchemas.length > 0 ? SanitizerService.mergeSchemas(responseSchemas) : undefined;
 
     const mergedHeaders = schemas
       .map(s => s.sanitizedHeaders)
@@ -175,7 +200,7 @@ export class SanitizerService {
     }
 
     const itemSchemas = array.map(item => SanitizerService.inferSchema(item, depth + 1));
-    const mergedItems = itemSchemas.reduce((acc, schema) => SanitizerService.mergeSchemaNodes(acc, schema));
+    const mergedItems = SanitizerService.mergeSchemas(itemSchemas);
 
     return { type: 'array', items: mergedItems };
   }
@@ -191,8 +216,10 @@ export class SanitizerService {
   }
 
   private static mergeSchemaNodes(a: SchemaNode, b: SchemaNode): SchemaNode {
+    const optional = Boolean(a.isOptional) || Boolean(b.isOptional);
+
     if (a.type !== b.type) {
-      return { type: 'unknown' };
+      return { type: 'unknown', isOptional: optional || undefined };
     }
 
     if (a.type === 'object' && b.type === 'object') {
@@ -212,19 +239,25 @@ export class SanitizerService {
         }
       }
 
-      return { type: 'object', properties: mergedProperties };
+      return { type: 'object', properties: mergedProperties, isOptional: optional || undefined };
     }
 
     if (a.type === 'array' && b.type === 'array') {
-      return { type: 'array', items: SanitizerService.mergeSchemaNodes(a.items!, b.items!) };
+      const aItems = a.items ?? { type: 'unknown' };
+      const bItems = b.items ?? { type: 'unknown' };
+      return {
+        type: 'array',
+        items: SanitizerService.mergeSchemaNodes(aItems, bItems),
+        isOptional: optional || undefined
+      };
     }
 
     if (a.type === 'string' && b.type === 'string') {
       const format = a.format === b.format ? a.format : undefined;
-      return { type: 'string', format };
+      return { type: 'string', format, isOptional: optional || undefined };
     }
 
-    return a;
+    return { ...a, isOptional: optional || undefined };
   }
 
   static sanitizeHeaders(headers: Record<string, string>, settings: SettingsStoreState): Record<string, string> {

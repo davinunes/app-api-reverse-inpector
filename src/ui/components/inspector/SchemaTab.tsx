@@ -17,13 +17,12 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
     const formatType = () => {
       let typeStr = node.type;
       if (node.format) typeStr += ` (${node.format})`;
-      if (node.isOptional) typeStr += '?';
       return typeStr;
     };
 
     const renderKey = () =>
       isRoot || key === '' ? null : (
-        <span style={styles.key}>{key}:</span>
+        <span style={styles.key}>{key}{node.isOptional ? '?' : ''}:</span>
       );
 
     const renderValue = (n: SchemaNode) =>
