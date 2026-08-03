@@ -11,6 +11,8 @@ export interface NetworkRequestWillBeSentEvent {
     postData?: string;
     mimeType?: string;
   };
+  type?: string;
+  resourceType?: string;
   timestamp: number;
   wallTime: number;
   initiator?: {

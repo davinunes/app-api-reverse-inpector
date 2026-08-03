@@ -25,6 +25,7 @@ interface PendingRequest {
  * - Support pausing, stopping and clearing a capture session.
  */
 export class CaptureService implements ICaptureService {
+  private static readonly API_RESOURCE_TYPES = new Set(['XHR', 'Fetch']);
   private client: IDebuggerClient | null = null;
   private targetTabId: number | null = null;
   private pendingRequests: Map<RequestId, PendingRequest> = new Map();
@@ -113,6 +114,10 @@ export class CaptureService implements ICaptureService {
   }
 
   private handleRequestWillBeSent(params: NetworkRequestWillBeSentEvent): void {
+    if (!this.isApiResource(params.type ?? params.resourceType)) {
+      return;
+    }
+
     const pending: PendingRequest = {
       requestId: params.requestId,
       method: params.request.method as HttpMethod,
@@ -144,6 +149,13 @@ export class CaptureService implements ICaptureService {
     };
 
     useCaptureStore.getState().addRequest(request);
+  }
+
+  private isApiResource(type: string | undefined): boolean {
+    if (type === undefined) {
+      return true;
+    }
+    return CaptureService.API_RESOURCE_TYPES.has(type);
   }
 
   private handleResponseReceived(params: NetworkResponseReceivedEvent): void {

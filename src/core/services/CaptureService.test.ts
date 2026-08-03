@@ -406,4 +406,86 @@ describe('CaptureService - Event Handling', () => {
 
     expect(useCaptureStore.getState().requests).toEqual({});
   });
+
+  it('should capture XHR and Fetch requests', async () => {
+    await captureService.startCapture(123);
+
+    const xhrEvent = {
+      requestId: 'req-1',
+      request: {
+        url: 'https://api.example.com/users',
+        method: 'GET',
+        headers: {},
+        mimeType: 'application/json'
+      },
+      type: 'XHR',
+      timestamp: 1.5
+    };
+
+    const fetchEvent = {
+      requestId: 'req-2',
+      request: {
+        url: 'https://api.example.com/posts',
+        method: 'POST',
+        headers: {},
+        mimeType: 'application/json'
+      },
+      type: 'Fetch',
+      timestamp: 1.6
+    };
+
+    eventHandler({ tabId: 123 }, 'Network.requestWillBeSent', xhrEvent);
+    eventHandler({ tabId: 123 }, 'Network.requestWillBeSent', fetchEvent);
+
+    expect(useCaptureStore.getState().requests['req-1']).toBeDefined();
+    expect(useCaptureStore.getState().requests['req-2']).toBeDefined();
+  });
+
+  it('should ignore non-API resources like images, scripts and stylesheets', async () => {
+    await captureService.startCapture(123);
+
+    const imageEvent = {
+      requestId: 'img-1',
+      request: { url: 'https://example.com/logo.png', method: 'GET', headers: {}, mimeType: 'image/png' },
+      type: 'Image',
+      timestamp: 1.5
+    };
+    const scriptEvent = {
+      requestId: 'js-1',
+      request: { url: 'https://example.com/app.js', method: 'GET', headers: {}, mimeType: 'text/javascript' },
+      type: 'Script',
+      timestamp: 1.6
+    };
+    const cssEvent = {
+      requestId: 'css-1',
+      request: { url: 'https://example.com/style.css', method: 'GET', headers: {}, mimeType: 'text/css' },
+      type: 'Stylesheet',
+      timestamp: 1.7
+    };
+
+    eventHandler({ tabId: 123 }, 'Network.requestWillBeSent', imageEvent);
+    eventHandler({ tabId: 123 }, 'Network.requestWillBeSent', scriptEvent);
+    eventHandler({ tabId: 123 }, 'Network.requestWillBeSent', cssEvent);
+
+    expect(useCaptureStore.getState().requests).toEqual({});
+  });
+
+  it('should fall back to capturing requests without a resource type', async () => {
+    await captureService.startCapture(123);
+
+    const requestEvent = {
+      requestId: 'req-1',
+      request: {
+        url: 'https://api.example.com/users',
+        method: 'GET',
+        headers: {},
+        mimeType: 'application/json'
+      },
+      timestamp: 1.5
+    };
+
+    eventHandler({ tabId: 123 }, 'Network.requestWillBeSent', requestEvent);
+
+    expect(useCaptureStore.getState().requests['req-1']).toBeDefined();
+  });
 });
