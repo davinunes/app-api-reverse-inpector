@@ -1,52 +1,40 @@
-import { useSyncExternalStore } from 'react';
-import { useCaptureStore, getAllRequests, getCaptureStatus, getTotalSizeCaptured } from '../../core/stores/CaptureStore';
-import { useWorkspaceStore, getAllWorkspaceItems, getWorkspaceItemIds } from '../../core/stores/WorkspaceStore';
-import { useInspectorStore, getActiveRequestId, getActiveTab, getExpandedSections, isInspectorOpen } from '../../core/stores/InspectorStore';
+import { useMemo, useSyncExternalStore } from 'react';
+import { useCaptureStore } from '../../core/stores/CaptureStore';
+import { useWorkspaceStore } from '../../core/stores/WorkspaceStore';
+import { useInspectorStore } from '../../core/stores/InspectorStore';
 import type { CapturedRequest, WorkspaceItem, RequestId, WorkspaceItemId } from '../../core/models';
 
 export function useCaptureStoreState() {
-  const requests = useSyncExternalStore(
+  const state = useSyncExternalStore(
     useCaptureStore.subscribe,
-    () => getAllRequests(),
-    () => []
+    () => useCaptureStore.getState(),
+    () => useCaptureStore.getInitialState()
   );
-  const status = useSyncExternalStore(
-    useCaptureStore.subscribe,
-    () => getCaptureStatus(),
-    () => 'idle'
-  );
-  const totalSize = useSyncExternalStore(
-    useCaptureStore.subscribe,
-    () => getTotalSizeCaptured(),
-    () => 0
-  );
-  const requestCount = useSyncExternalStore(
-    useCaptureStore.subscribe,
-    () => useCaptureStore.getState().requestIds.length,
-    () => 0
+  const requests = useMemo(
+    () => state.requestIds.map((id) => state.requests[id]),
+    [state]
   );
 
-  return { requests, status, totalSize, requestCount };
+  return {
+    requests,
+    status: state.status,
+    totalSize: state.totalSizeCaptured,
+    requestCount: state.requestIds.length
+  };
 }
 
 export function useWorkspaceStoreState() {
-  const items = useSyncExternalStore(
+  const state = useSyncExternalStore(
     useWorkspaceStore.subscribe,
-    () => getAllWorkspaceItems(),
-    () => []
+    () => useWorkspaceStore.getState(),
+    () => useWorkspaceStore.getInitialState()
   );
-  const itemIds = useSyncExternalStore(
-    useWorkspaceStore.subscribe,
-    () => getWorkspaceItemIds(),
-    () => []
-  );
-  const isExporting = useSyncExternalStore(
-    useWorkspaceStore.subscribe,
-    () => useWorkspaceStore.getState().isExporting,
-    () => false
+  const items = useMemo(
+    () => state.itemIds.map((id) => state.items[id]),
+    [state]
   );
 
-  return { items, itemIds, isExporting };
+  return { items, itemIds: state.itemIds, isExporting: state.isExporting };
 }
 
 export function useRequestById(requestId: RequestId | null): CapturedRequest | undefined {
@@ -66,26 +54,16 @@ export function useWorkspaceItemById(itemId: WorkspaceItemId | null): WorkspaceI
 }
 
 export function useInspectorStoreState() {
-  const activeRequestId = useSyncExternalStore(
+  const state = useSyncExternalStore(
     useInspectorStore.subscribe,
-    () => getActiveRequestId(),
-    () => null
-  );
-  const activeTab = useSyncExternalStore(
-    useInspectorStore.subscribe,
-    () => getActiveTab(),
-    () => 'overview'
-  );
-  const expandedSections = useSyncExternalStore(
-    useInspectorStore.subscribe,
-    () => getExpandedSections(),
-    () => ({})
-  );
-  const isOpen = useSyncExternalStore(
-    useInspectorStore.subscribe,
-    () => isInspectorOpen(),
-    () => false
+    () => useInspectorStore.getState(),
+    () => useInspectorStore.getInitialState()
   );
 
-  return { activeRequestId, activeTab, expandedSections, isOpen };
+  return {
+    activeRequestId: state.activeRequestId,
+    activeTab: state.activeTab,
+    expandedSections: state.expandedSections,
+    isOpen: state.isInspectorOpen
+  };
 }
