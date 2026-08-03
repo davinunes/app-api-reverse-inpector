@@ -160,9 +160,50 @@ describe('InspectorService', () => {
       expect(schema.requestSchema).not.toBeNull();
       expect(schema.requestSchema!.type).toBe('object');
       expect(schema.requestSchema!.properties!.method.type).toBe('string');
+      expect(schema.requestSchema!.properties!.method.value).toBe('GET');
       expect(schema.requestSchema!.properties!.url.type).toBe('string');
+      expect(schema.requestSchema!.properties!.url.value).toBe('https://api.example.com/users');
       expect(schema.requestSchema!.properties!.headers.type).toBe('object');
+      expect(schema.requestSchema!.properties!.headers.properties!['content-type'].value).toBe('application/json');
       expect(schema.requestSchema!.properties!.body).toEqual(requestSchema);
+    });
+
+    it('should sanitize sensitive headers in request skeleton', () => {
+      const request = createMockRequest({
+        request: {
+          headers: {
+            'authorization': 'Bearer secret-token',
+            'content-type': 'application/json'
+          },
+          body: null,
+          mimeType: 'application/json',
+          size: 0
+        }
+      });
+
+      const schema = InspectorService.generateSchema(request, fakeSanitizer, createMockSettings());
+
+      const headers = schema.requestSchema!.properties!.headers.properties!;
+      expect(headers.authorization.value).toBe('Bearer <SANITIZED>');
+      expect(headers['content-type'].value).toBe('application/json');
+    });
+
+    it('should sanitize sensitive headers in response skeleton', () => {
+      const request = createMockRequest({
+        response: {
+          ...createMockRequest().response!,
+          headers: {
+            'content-type': 'application/json',
+            'set-cookie': 'session=abc123; HttpOnly'
+          }
+        }
+      });
+
+      const schema = InspectorService.generateSchema(request, fakeSanitizer, createMockSettings());
+
+      const headers = schema.responseSchema!.properties!.headers.properties!;
+      expect(headers['set-cookie'].value).toBe('<SANITIZED>');
+      expect(headers['content-type'].value).toBe('application/json');
     });
 
     it('should mark body as raw when there is a body but no inferred schema', () => {
@@ -204,6 +245,7 @@ describe('InspectorService', () => {
       expect(schema.responseSchema).not.toBeNull();
       expect(schema.responseSchema!.type).toBe('object');
       expect(schema.responseSchema!.properties!.status.type).toBe('integer');
+      expect(schema.responseSchema!.properties!.status.value).toBe(200);
       expect(schema.responseSchema!.properties!.headers.type).toBe('object');
       expect(schema.responseSchema!.properties!.body).toEqual(responseSchema);
     });
@@ -231,8 +273,10 @@ describe('InspectorService', () => {
 
       const schema = InspectorService.generateSchema(request, fakeSanitizer, createMockSettings());
 
-      expect(schema.requestSchema!.properties!.queryParameters).toBeDefined();
-      expect(schema.requestSchema!.properties!.queryParameters!.type).toBe('array');
+      const queryParams = schema.requestSchema!.properties!.queryParameters!;
+      expect(queryParams.type).toBe('array');
+      expect(queryParams.items!.properties!.name.value).toBe('page');
+      expect(queryParams.items!.properties!.value.value).toBe('1');
     });
 
     it('should return null schemas when sanitizer throws', () => {

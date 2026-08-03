@@ -1,6 +1,7 @@
 import type { CapturedRequest } from '../models';
 import type { SchemaNode, SanitizedRequest } from '../schema/SchemaModels';
 import type { SettingsStoreState } from '../stores/StoreContracts';
+import { SanitizerService } from '../sanitizer/SanitizerService';
 
 export interface OverviewData {
   method: string;
@@ -137,19 +138,25 @@ bodyFormatted = request.response.body ?? null;
     try {
       const sanitized = sanitizerService.sanitizeRequest(request, settings);
       return {
-        requestSchema: this.buildRequestSkeleton(request, sanitized.requestSchema),
-        responseSchema: this.buildResponseSkeleton(request, sanitized.responseSchema)
+        requestSchema: this.buildRequestSkeleton(request, sanitized.requestSchema, settings),
+        responseSchema: this.buildResponseSkeleton(request, sanitized.responseSchema, settings)
       };
     } catch {
       return { requestSchema: null, responseSchema: null };
     }
   }
 
-  private static buildRequestSkeleton(request: CapturedRequest, bodySchema: SchemaNode | undefined): SchemaNode {
+  private static buildRequestSkeleton(
+    request: CapturedRequest,
+    bodySchema: SchemaNode | undefined,
+    settings: SettingsStoreState
+  ): SchemaNode {
+    const sanitizedHeaders = SanitizerService.sanitizeHeaders(request.request.headers, settings);
+
     const properties: Record<string, SchemaNode> = {
-      method: { type: 'string' },
-      url: { type: 'string' },
-      headers: { type: 'object', properties: this.headersToSchemaNode(request.request.headers) }
+      method: { type: 'string', value: request.method },
+      url: { type: 'string', value: request.url },
+      headers: { type: 'object', properties: this.headersToSchemaNode(sanitizedHeaders) }
     };
 
     if (request.request.queryParameters && request.request.queryParameters.length > 0) {
@@ -157,7 +164,10 @@ bodyFormatted = request.response.body ?? null;
         type: 'array',
         items: {
           type: 'object',
-          properties: { name: { type: 'string' }, value: { type: 'string' } }
+          properties: {
+            name: { type: 'string', value: request.request.queryParameters[0].name },
+            value: { type: 'string', value: request.request.queryParameters[0].value }
+          }
         }
       };
     }
@@ -167,16 +177,22 @@ bodyFormatted = request.response.body ?? null;
     return { type: 'object', properties };
   }
 
-  private static buildResponseSkeleton(request: CapturedRequest, bodySchema: SchemaNode | undefined): SchemaNode | null {
+  private static buildResponseSkeleton(
+    request: CapturedRequest,
+    bodySchema: SchemaNode | undefined,
+    settings: SettingsStoreState
+  ): SchemaNode | null {
     if (!request.response) {
       return null;
     }
 
+    const sanitizedHeaders = SanitizerService.sanitizeHeaders(request.response.headers, settings);
+
     return {
       type: 'object',
       properties: {
-        status: { type: 'integer' },
-        headers: { type: 'object', properties: this.headersToSchemaNode(request.response.headers) },
+        status: { type: 'integer', value: request.response.status },
+        headers: { type: 'object', properties: this.headersToSchemaNode(sanitizedHeaders) },
         body: this.bodyToSchemaNode(request.response.body, bodySchema)
       }
     };
@@ -194,8 +210,8 @@ bodyFormatted = request.response.body ?? null;
 
   private static headersToSchemaNode(headers: Record<string, string>): Record<string, SchemaNode> {
     const properties: Record<string, SchemaNode> = {};
-    for (const key of Object.keys(headers)) {
-      properties[key] = { type: 'string' };
+    for (const [key, value] of Object.entries(headers)) {
+      properties[key] = { type: 'string', value };
     }
     return properties;
   }

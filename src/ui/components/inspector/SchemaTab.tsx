@@ -26,6 +26,14 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
         <span style={styles.key}>{key}:</span>
       );
 
+    const renderValue = (n: SchemaNode) =>
+      n.value !== undefined ? (
+        <span style={styles.value}>
+          {' = '}
+          {typeof n.value === 'string' ? `"${n.value}"` : String(n.value)}
+        </span>
+      ) : null;
+
     if (isObject) {
       const keys = Object.keys(node.properties!);
       if (keys.length === 0) {
@@ -33,6 +41,7 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
           <div key={key} style={{ ...styles.node, paddingLeft: indent }}>
             {renderKey()}
             <span style={{ ...styles.type, color: '#4ec9b0' }}>{formatType()}</span>
+            {renderValue(node)}
             <span style={styles.brace}> {'{'}</span>
           </div>
         );
@@ -42,6 +51,7 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
           <div style={styles.objectHeader}>
             {renderKey()}
             <span style={{ ...styles.type, color: '#4ec9b0' }}>{formatType()}</span>
+            {renderValue(node)}
             <span style={styles.brace}> {'{'}</span>
           </div>
           {keys.map((k) => renderNode(node.properties![k], depth + 1, k))}
@@ -58,6 +68,7 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
           <div style={styles.objectHeader}>
             {renderKey()}
             <span style={{ ...styles.type, color: '#4ec9b0' }}>{formatType()}</span>
+            {renderValue(node)}
             <span style={styles.brace}>{'['}</span>
           </div>
           {renderNode(node.items!, depth + 1, 'item')}
@@ -80,6 +91,7 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
       <div key={key} style={{ ...styles.node, paddingLeft: indent }}>
         {renderKey()}
         <span style={{ ...styles.type, color }}>{formatType()}</span>
+        {renderValue(node)}
       </div>
     );
   };
@@ -209,6 +221,11 @@ const styles: Record<string, React.CSSProperties> = {
   },
   type: {
     fontStyle: 'italic'
+  },
+  value: {
+    color: '#6a9955',
+    whiteSpace: 'pre',
+    wordBreak: 'break-all'
   },
   brace: {
     color: '#d4d4d4'

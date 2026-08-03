@@ -227,7 +227,7 @@ export class SanitizerService {
     return a;
   }
 
-  private static sanitizeHeaders(headers: Record<string, string>, settings: SettingsStoreState): Record<string, string> {
+  static sanitizeHeaders(headers: Record<string, string>, settings: SettingsStoreState): Record<string, string> {
     const sanitized: Record<string, string> = {};
 
     for (const [key, value] of Object.entries(headers)) {

@@ -13,6 +13,8 @@ export interface SchemaNode {
   readonly type: SchemaType;
   readonly isOptional?: boolean;
 
+  readonly value?: string | number | boolean;
+
   readonly properties?: Readonly<Record<string, SchemaNode>>;
 
   readonly items?: SchemaNode;
