@@ -1,4 +1,4 @@
-import type { CapturedRequest, RequestId, HttpMethod, HttpHeaders, Timestamp } from '../models';
+import type { CapturedRequest, RequestId, HttpMethod, HttpHeaders, Timestamp, NameValuePair } from '../models';
 import type { IDebuggerClient, NetworkRequestWillBeSentEvent, NetworkResponseReceivedEvent, NetworkLoadingFinishedEvent, NetworkLoadingFailedEvent, DebuggerEvent } from '../infrastructure/chrome/DebuggerClient';
 import { createDebuggerClient } from '../infrastructure/chrome/DebuggerClient';
 import { useCaptureStore } from '../stores/CaptureStore';
@@ -12,6 +12,7 @@ interface PendingRequest {
   headers: HttpHeaders;
   postData?: string;
   mimeType?: string;
+  queryParameters?: NameValuePair[];
   startTime: Timestamp;
 }
 
@@ -103,7 +104,7 @@ export class CaptureService implements ICaptureService {
         this.handleResponseReceived(event.params);
         break;
       case 'Network.loadingFinished':
-        this.handleLoadingFinished(event.params);
+        void this.handleLoadingFinished(event.params);
         break;
       case 'Network.loadingFailed':
         this.handleLoadingFailed(event.params);
@@ -119,6 +120,7 @@ export class CaptureService implements ICaptureService {
       headers: params.request.headers,
       postData: params.request.postData,
       mimeType: params.request.mimeType,
+      queryParameters: extractQueryParameters(params.request.url),
       startTime: Math.round(params.timestamp * 1000)
     };
 
@@ -132,6 +134,7 @@ export class CaptureService implements ICaptureService {
       request: {
         headers: pending.headers,
         body: pending.postData ?? null,
+        queryParameters: pending.queryParameters,
         mimeType: pending.mimeType,
         size: pending.postData ? new TextEncoder().encode(pending.postData).length : 0
       },
@@ -147,7 +150,7 @@ export class CaptureService implements ICaptureService {
     this.responses.set(params.requestId, params);
   }
 
-  private handleLoadingFinished(params: NetworkLoadingFinishedEvent): void {
+  private async handleLoadingFinished(params: NetworkLoadingFinishedEvent): Promise<void> {
     const pending = this.pendingRequests.get(params.requestId);
     const response = this.responses.get(params.requestId);
 
@@ -158,7 +161,6 @@ export class CaptureService implements ICaptureService {
     const endTime = Math.round(params.timestamp * 1000);
     const duration = endTime - pending.startTime;
 
-    const responseBody: string | null = null;
     let responseSize = 0;
 
     if (response) {
@@ -174,6 +176,7 @@ export class CaptureService implements ICaptureService {
       request: {
         headers: pending.headers,
         body: pending.postData ?? null,
+        queryParameters: pending.queryParameters,
         mimeType: pending.mimeType,
         size: pending.postData ? new TextEncoder().encode(pending.postData).length : 0
       },
@@ -182,7 +185,7 @@ export class CaptureService implements ICaptureService {
             status: response.response.status,
             statusText: response.response.statusText,
             headers: response.response.headers,
-            body: responseBody,
+            body: null,
             mimeType: response.response.mimeType,
             size: responseSize
           }
@@ -198,6 +201,58 @@ export class CaptureService implements ICaptureService {
     this.responses.delete(params.requestId);
 
     useCaptureStore.getState().updateRequest(completedRequest);
+
+    void this.fetchResponseBody(params.requestId);
+  }
+
+  private async fetchResponseBody(requestId: RequestId): Promise<void> {
+    if (!this.client || this.targetTabId === null) {
+      return;
+    }
+
+    const current = useCaptureStore.getState().requests[requestId];
+    if (!current?.response) {
+      return;
+    }
+
+    let rawBody: string;
+    let base64Encoded = false;
+    try {
+      const result = await this.client.sendCommand(
+        { tabId: this.targetTabId },
+        'Network.getResponseBody',
+        { requestId }
+      ) as { body?: unknown; base64Encoded?: boolean };
+      if (typeof result.body !== 'string') {
+        return;
+      }
+      rawBody = result.body;
+      base64Encoded = result.base64Encoded === true;
+    } catch (error) {
+      console.warn('[CaptureService] Failed to fetch response body:', error);
+      return;
+    }
+
+    const body = base64Encoded ? decodeBase64ToString(rawBody) : rawBody;
+
+    useCaptureStore.setState((state) => {
+      const existing = state.requests[requestId];
+      if (!existing?.response) {
+        return state;
+      }
+      return {
+        requests: {
+          ...state.requests,
+          [requestId]: {
+            ...existing,
+            response: {
+              ...existing.response,
+              body
+            }
+          }
+        }
+      };
+    });
   }
 
   private handleLoadingFailed(params: NetworkLoadingFailedEvent): void {
@@ -219,6 +274,7 @@ export class CaptureService implements ICaptureService {
       request: {
         headers: pending.headers,
         body: pending.postData ?? null,
+        queryParameters: pending.queryParameters,
         mimeType: pending.mimeType,
         size: pending.postData ? new TextEncoder().encode(pending.postData).length : 0
       },
@@ -236,5 +292,25 @@ export class CaptureService implements ICaptureService {
     useCaptureStore.getState().updateRequest(failedRequest);
   }
 }
+
+function extractQueryParameters(url: string): NameValuePair[] {
+  try {
+    const urlObj = new URL(url);
+    return Array.from(urlObj.searchParams.entries()).map(([name, value]) => ({ name, value }));
+  } catch {
+    return [];
+  }
+}
+
+function decodeBase64ToString(base64: string): string {
+  try {
+    const binary = atob(base64);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return base64;
+  }
+}
+
 const captureService = new CaptureService();
 export { captureService };

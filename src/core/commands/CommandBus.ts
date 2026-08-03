@@ -3,6 +3,7 @@ import { eventDispatcher } from '../events/EventDispatcher';
 import { captureService } from '../services/CaptureService';
 import { workspaceService } from '../services/WorkspaceService';
 import { SessionService } from '../services/SessionService';
+import { useInspectorStore } from '../stores/InspectorStore';
 
 type CommandHandler<C extends AppCommand> = (command: C) => void;
 
@@ -77,15 +78,15 @@ function setupCommandHandlers(): void {
   });
 
   commandBus.registerHandler('OpenInspector', (cmd) => {
-    eventDispatcher.dispatch({ type: 'InspectorOpened', payload: { requestId: cmd.payload.requestId } });
+    useInspectorStore.getState().openInspector(cmd.payload.requestId);
   });
 
   commandBus.registerHandler('CloseInspector', () => {
-    eventDispatcher.dispatch({ type: 'InspectorClosed' });
+    useInspectorStore.getState().closeInspector();
   });
 
   commandBus.registerHandler('ChangeInspectorTab', (cmd) => {
-    eventDispatcher.dispatch({ type: 'InspectorTabChanged', payload: { tab: cmd.payload.tab } });
+    useInspectorStore.getState().setActiveTab(cmd.payload.tab);
   });
 
   commandBus.registerHandler('ExportWorkspace', () => {

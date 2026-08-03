@@ -4,6 +4,16 @@ import { useCaptureStore } from '../../core/stores/CaptureStore';
 import { sanitizerService } from '../../core/sanitizer/SanitizerService';
 import type { CaptureStoreState, SettingsStoreState, WorkspaceStoreState } from '../../core/stores/StoreContracts';
 
+function contentToDataUrl(content: string, mimeType: string): string {
+  const bytes = new TextEncoder().encode(content);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return `data:${mimeType};base64,${btoa(binary)}`;
+}
+
 function getCaptureSnapshot(): Pick<CaptureStoreState, 'status' | 'requests' | 'requestIds' | 'totalSizeCaptured'> {
   const state = useCaptureStore.getState();
   return {
@@ -97,8 +107,7 @@ chrome.runtime.onMessage.addListener(
             settings
           );
 
-          const blob = new Blob([result.content as string], { type: result.mimeType });
-          const url = URL.createObjectURL(blob);
+          const url = contentToDataUrl(result.content as string, result.mimeType);
 
           chrome.downloads.download(
             {
@@ -112,7 +121,6 @@ chrome.runtime.onMessage.addListener(
               } else {
                 sendResponse({ success: false, error: 'Download failed' });
               }
-              URL.revokeObjectURL(url);
             }
           );
         } catch (error) {

@@ -224,6 +224,140 @@ describe('CaptureService - Event Handling', () => {
     expect(request.timing.duration).toBeGreaterThan(0);
   });
 
+  it('should fetch and attach the response body on loadingFinished', async () => {
+    await captureService.startCapture(123);
+
+    (chrome.debugger.sendCommand as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      (target: unknown, method: string) => {
+        if (method === 'Network.getResponseBody') {
+          return Promise.resolve({ body: '{"name":"John"}', base64Encoded: false });
+        }
+        return Promise.resolve(undefined);
+      }
+    );
+
+    const requestEvent = {
+      requestId: 'req-1',
+      request: {
+        url: 'https://api.example.com/users',
+        method: 'GET',
+        headers: {},
+        mimeType: 'application/json'
+      },
+      timestamp: 1.5
+    };
+    eventHandler({ tabId: 123 }, 'Network.requestWillBeSent', requestEvent);
+
+    const responseEvent = {
+      requestId: 'req-1',
+      response: {
+        url: 'https://api.example.com/users',
+        status: 200,
+        statusText: 'OK',
+        headers: { 'content-type': 'application/json' },
+        mimeType: 'application/json',
+        fromDiskCache: false,
+        fromServiceWorker: false,
+        encodedDataLength: 25
+      },
+      timestamp: 1.6
+    };
+    eventHandler({ tabId: 123 }, 'Network.responseReceived', responseEvent);
+
+    const finishedEvent = {
+      requestId: 'req-1',
+      timestamp: 1.7,
+      encodedDataLength: 25
+    };
+    eventHandler({ tabId: 123 }, 'Network.loadingFinished', finishedEvent);
+
+    await vi.waitFor(() => {
+      const request = useCaptureStore.getState().requests['req-1'];
+      expect(request.response?.body).toBe('{"name":"John"}');
+    });
+    expect(chrome.debugger.sendCommand).toHaveBeenCalledWith(
+      { tabId: 123 },
+      'Network.getResponseBody',
+      { requestId: 'req-1' }
+    );
+  });
+
+  it('should decode base64 response bodies', async () => {
+    await captureService.startCapture(123);
+
+    (chrome.debugger.sendCommand as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      (target: unknown, method: string) => {
+        if (method === 'Network.getResponseBody') {
+          return Promise.resolve({ body: btoa('{"ok":true}'), base64Encoded: true });
+        }
+        return Promise.resolve(undefined);
+      }
+    );
+
+    const requestEvent = {
+      requestId: 'req-1',
+      request: {
+        url: 'https://api.example.com/data',
+        method: 'GET',
+        headers: {},
+        mimeType: 'application/json'
+      },
+      timestamp: 1.5
+    };
+    eventHandler({ tabId: 123 }, 'Network.requestWillBeSent', requestEvent);
+
+    const responseEvent = {
+      requestId: 'req-1',
+      response: {
+        url: 'https://api.example.com/data',
+        status: 200,
+        statusText: 'OK',
+        headers: { 'content-type': 'application/json' },
+        mimeType: 'application/json',
+        fromDiskCache: false,
+        fromServiceWorker: false,
+        encodedDataLength: 25
+      },
+      timestamp: 1.6
+    };
+    eventHandler({ tabId: 123 }, 'Network.responseReceived', responseEvent);
+
+    const finishedEvent = {
+      requestId: 'req-1',
+      timestamp: 1.7,
+      encodedDataLength: 25
+    };
+    eventHandler({ tabId: 123 }, 'Network.loadingFinished', finishedEvent);
+
+    await vi.waitFor(() => {
+      const request = useCaptureStore.getState().requests['req-1'];
+      expect(request.response?.body).toBe('{"ok":true}');
+    });
+  });
+
+  it('should extract query parameters from the request url', async () => {
+    await captureService.startCapture(123);
+
+    const requestEvent = {
+      requestId: 'req-1',
+      request: {
+        url: 'https://api.example.com/search?q=hello&limit=10',
+        method: 'GET',
+        headers: {},
+        mimeType: 'application/json'
+      },
+      timestamp: 1.5
+    };
+
+    eventHandler({ tabId: 123 }, 'Network.requestWillBeSent', requestEvent);
+
+    const request = useCaptureStore.getState().requests['req-1'];
+    expect(request.request.queryParameters).toEqual([
+      { name: 'q', value: 'hello' },
+      { name: 'limit', value: '10' }
+    ]);
+  });
+
   it('should handle loadingFailed event', async () => {
     await captureService.startCapture(123);
 

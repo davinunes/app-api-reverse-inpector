@@ -2,13 +2,13 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { useInspectorStore, getActiveRequestId, getActiveTab, getExpandedSections, isInspectorOpen } from '../../../core/stores';
 import { useRequestById } from '../../hooks/useStores';
 import { InspectorService, type InspectorViewData } from '../../../core/services';
+import { SanitizerService } from '../../../core/sanitizer/SanitizerService';
 import { OverviewTab } from './OverviewTab';
 import { RequestTab } from './RequestTab';
 import { ResponseTab } from './ResponseTab';
 import { SchemaTab } from './SchemaTab';
 import { RawTab } from './RawTab';
 import type { InspectorTab } from '../../../core/stores/StoreContracts';
-import type { CapturedRequest } from '../../../core/models';
 import type { SettingsStoreState } from '../../../core/stores/StoreContracts';
 
 interface InspectorProps {
@@ -27,16 +27,7 @@ export const Inspector: React.FC<InspectorProps> = ({ onClose, style }) => {
 
   useEffect(() => {
     if (request) {
-      // For now, we'll use a mock sanitizer service and settings
-      // In the future, this will be connected to the actual sanitizer service
-      const mockSanitizerService = {
-        sanitizeRequest: (_req: CapturedRequest, _settings: SettingsStoreState) => ({
-          requestSchema: undefined,
-          responseSchema: undefined,
-          sanitizedHeaders: {}
-        })
-      };
-      const mockSettings: SettingsStoreState = {
+      const settings: SettingsStoreState = {
         theme: 'system',
         autoGroupRequests: false,
         hideAuthorization: true,
@@ -44,7 +35,11 @@ export const Inspector: React.FC<InspectorProps> = ({ onClose, style }) => {
         ignoredDomains: []
       };
 
-      const data = InspectorService.generateInspectorView(request, mockSanitizerService, mockSettings);
+      const data = InspectorService.generateInspectorView(
+        request,
+        { sanitizeRequest: SanitizerService.sanitizeRequest },
+        settings
+      );
       setViewData(data);
     } else {
       setViewData(null);
