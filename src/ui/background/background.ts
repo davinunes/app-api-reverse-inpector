@@ -143,7 +143,7 @@ chrome.runtime.onMessage.addListener(
       const merge = message.merge;
       (async () => {
         try {
-          const result = exportMergeResult(merge, message.format as 'markdown' | 'json' | 'openapi');
+          const result = exportMergeResult(merge, message.format as 'markdown' | 'json' | 'openapi' | 'curl');
           const url = contentToDataUrl(result.content as string, result.mimeType);
 
           chrome.downloads.download(

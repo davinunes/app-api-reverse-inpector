@@ -79,6 +79,17 @@ describe('MergeExporter', () => {
     expect(responseSchema.required).toEqual(['id']);
   });
 
+  it('exports curl commands per merged endpoint', () => {
+    const result = exportMergeResult(makeResult(), 'curl');
+    expect(result.mimeType).toBe('application/x-shellscript');
+    expect(result.filename).toMatch(/\.sh$/);
+    const content = result.content as string;
+    expect(content).toContain('-X GET');
+    expect(content).toContain('-X POST');
+    expect(content).toContain('https://api.example.com/users/42');
+    expect(content).toContain('-H "authorization: Bearer <SANITIZED>"');
+  });
+
   it('handles empty merge result', () => {
     const empty: MergeResult = { itemCount: 0, groupCount: 0, groups: [] };
     const result = exportMergeResult(empty, 'markdown');

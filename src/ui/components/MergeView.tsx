@@ -3,26 +3,27 @@ import { useMergeStore, isMergeOpen, getMergeResult } from '../../core/stores';
 import { sendCommand } from '../../core/commands/CommandBus';
 import { getMethodColor } from '../../core/utils/format';
 import { SchemaTab } from './inspector/SchemaTab';
+import type { MergeEndpointGroup } from '../../core/stores/StoreContracts';
 
-type MergeExportFormat = 'markdown' | 'json' | 'openapi';
+type MergeExportFormat = 'markdown' | 'json' | 'openapi' | 'curl';
 
 export const MergeView: React.FC = () => {
   const isOpen = useMergeStore(isMergeOpen);
   const result = useMergeStore(getMergeResult);
-  const [collapsedKeys, setCollapsedKeys] = useState<Readonly<Record<string, boolean>>>({});
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [exportFormat, setExportFormat] = useState<MergeExportFormat>('markdown');
 
   if (!isOpen || !result) {
     return null;
   }
 
-  const toggleGroup = (key: string) => {
-    setCollapsedKeys((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
   const handleExport = () => {
     sendCommand({ type: 'ExportMerge', payload: { format: exportFormat } });
   };
+
+  const selectedGroup: MergeEndpointGroup | undefined = selectedKey
+    ? result.groups.find((g) => `${g.method} ${g.path}` === selectedKey)
+    : undefined;
 
   return (
     <div style={styles.overlay} onClick={() => useMergeStore.getState().closeMerge()}>
@@ -41,6 +42,7 @@ export const MergeView: React.FC = () => {
             <option value="markdown">Markdown</option>
             <option value="json">JSON</option>
             <option value="openapi">OpenAPI</option>
+            <option value="curl">cURL</option>
           </select>
           <button style={styles.exportButton} onClick={handleExport} title="Exportar merge">
             ⬇ Exportar
@@ -59,34 +61,68 @@ export const MergeView: React.FC = () => {
               Nenhuma requisição no workspace para mesclar.
             </div>
           ) : (
-            result.groups.map((group) => {
-              const key = `${group.method} ${group.path}`;
-              const isCollapsed = collapsedKeys[key] ?? false;
-              return (
-                <div key={key} style={styles.group}>
-                  <div
-                    style={styles.groupHeader}
-                    onClick={() => toggleGroup(key)}
-                    title={isCollapsed ? 'Expandir' : 'Colapsar'}
-                  >
-                    <span style={styles.chevron}>{isCollapsed ? '▸' : '▾'}</span>
-                    <span
+            <>
+              <div style={styles.sidebar}>
+                <div style={styles.sidebarTitle}>Endpoints mesclados</div>
+                {result.groups.map((group, index) => {
+                  const key = `${group.method} ${group.path}`;
+                  const isSelected = selectedKey === key;
+                  return (
+                    <div
+                      key={key}
                       style={{
-                        ...styles.methodBadge,
-                        backgroundColor: getMethodColor(group.method)
+                        ...styles.sidebarItem,
+                        ...(isSelected ? styles.sidebarItemSelected : {})
                       }}
+                      onClick={() => setSelectedKey(key)}
                     >
-                      {group.method}
-                    </span>
-                    <span style={styles.groupPath}>{group.path}</span>
-                    <span style={styles.groupCount}>{group.itemCount}</span>
+                      <span
+                        style={{
+                          ...styles.methodBadge,
+                          backgroundColor: getMethodColor(group.method)
+                        }}
+                      >
+                        {group.method}
+                      </span>
+                      <span style={styles.sidebarItemLabel}>
+                        {index + 1}. {group.path}
+                      </span>
+                      <span style={styles.groupCount}>{group.itemCount}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={styles.detailPane}>
+                {selectedGroup ? (
+                  <>
+                    <div style={styles.detailHeader}>
+                      <span
+                        style={{
+                          ...styles.methodBadge,
+                          backgroundColor: getMethodColor(selectedGroup.method)
+                        }}
+                      >
+                        {selectedGroup.method}
+                      </span>
+                      <span style={styles.detailPath}>{selectedGroup.path}</span>
+                      <span style={styles.detailMeta}>
+                        {selectedGroup.itemCount} requisição(ões)
+                      </span>
+                    </div>
+                    <div style={styles.detailBody}>
+                      <SchemaTab
+                        requestSchema={selectedGroup.requestSchema}
+                        responseSchema={selectedGroup.responseSchema}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div style={styles.detailPlaceholder}>
+                    Selecione um endpoint para ver o schema mesclado.
                   </div>
-                  {!isCollapsed && (
-                    <SchemaTab requestSchema={group.requestSchema} responseSchema={group.responseSchema} />
-                  )}
-                </div>
-              );
-            })
+                )}
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -111,9 +147,9 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: '#fff',
     borderRadius: '8px',
     boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
-    width: '860px',
+    width: '960px',
     maxWidth: '100%',
-    height: '80vh',
+    height: '85vh',
     maxHeight: '100%',
     overflow: 'hidden'
   },
@@ -170,38 +206,61 @@ const styles: Record<string, React.CSSProperties> = {
   },
   body: {
     flex: 1,
-    overflow: 'auto',
+    overflow: 'hidden',
     minHeight: 0,
-    padding: '16px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '16px'
+    display: 'flex'
   },
   empty: {
+    flex: 1,
     padding: '24px',
     textAlign: 'center',
     color: '#80868b',
     fontStyle: 'italic'
   },
-  group: {
-    border: '1px solid #e0e0e0',
-    borderRadius: '8px',
-    overflow: 'hidden'
+  sidebar: {
+    width: '340px',
+    minWidth: '340px',
+    overflow: 'auto',
+    borderRight: '1px solid #e0e0e0',
+    backgroundColor: '#fafafa',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px',
+    padding: '8px'
   },
-  groupHeader: {
+  sidebarTitle: {
+    fontSize: '11px',
+    fontWeight: 600,
+    textTransform: 'uppercase',
+    color: '#80868b',
+    letterSpacing: '0.5px',
+    padding: '4px 6px 6px'
+  },
+  sidebarItem: {
     display: 'flex',
     alignItems: 'center',
-    gap: '8px',
-    padding: '10px 14px',
-    backgroundColor: '#f8f9fa',
-    borderBottom: '1px solid #e0e0e0',
+    gap: '6px',
+    padding: '8px 10px',
+    border: '1px solid #e0e0e0',
+    borderRadius: '6px',
+    backgroundColor: '#fff',
     cursor: 'pointer',
     userSelect: 'none'
   },
-  chevron: {
-    fontSize: '11px',
-    color: '#80868b',
-    width: '12px'
+  sidebarItemSelected: {
+    backgroundColor: '#e8f0fe',
+    borderColor: '#1a73e8',
+    boxShadow: '0 0 0 1px #1a73e8'
+  },
+  sidebarItemLabel: {
+    flex: 1,
+    fontSize: '12px',
+    fontWeight: 600,
+    color: '#333',
+    fontFamily: 'monospace',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis'
   },
   methodBadge: {
     display: 'inline-block',
@@ -210,11 +269,35 @@ const styles: Record<string, React.CSSProperties> = {
     color: 'white',
     fontSize: '11px',
     fontWeight: 600,
-    textTransform: 'uppercase'
+    textTransform: 'uppercase',
+    whiteSpace: 'nowrap'
   },
-  groupPath: {
+  groupCount: {
+    fontSize: '11px',
+    color: '#5f6368',
+    padding: '1px 8px',
+    backgroundColor: '#e8f0fe',
+    borderRadius: '10px',
+    whiteSpace: 'nowrap'
+  },
+  detailPane: {
     flex: 1,
-    fontSize: '13px',
+    minWidth: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    minHeight: 0
+  },
+  detailHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    padding: '12px 16px',
+    borderBottom: '1px solid #e0e0e0',
+    backgroundColor: '#fff'
+  },
+  detailPath: {
+    flex: 1,
+    fontSize: '14px',
     fontWeight: 600,
     color: '#333',
     fontFamily: 'monospace',
@@ -222,11 +305,22 @@ const styles: Record<string, React.CSSProperties> = {
     overflow: 'hidden',
     textOverflow: 'ellipsis'
   },
-  groupCount: {
+  detailMeta: {
     fontSize: '11px',
-    color: '#5f6368',
-    padding: '2px 8px',
-    backgroundColor: '#e8f0fe',
-    borderRadius: '10px'
+    color: '#5f6368'
+  },
+  detailBody: {
+    flex: 1,
+    overflow: 'auto',
+    minHeight: 0,
+    padding: '16px'
+  },
+  detailPlaceholder: {
+    flex: 1,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    color: '#80868b',
+    fontStyle: 'italic'
   }
 };
