@@ -20,11 +20,10 @@ export class SessionService {
     useSessionStore.getState().setLoading(true);
     
     try {
-      const result = await chrome.storage.local.get([STORAGE_KEY]);
-      const sessionsData = result[STORAGE_KEY] as Session[] || [];
-      
+      const sessionsMap = await this.readStoredSessions();
+
       // Sort by createdAt descending
-      const sortedSessions = sessionsData
+      const sortedSessions = Object.values(sessionsMap)
         .sort((a, b) => b.createdAt - a.createdAt)
         .slice(0, MAX_SESSIONS);
       
@@ -81,59 +80,55 @@ export class SessionService {
       workspaceItems: Object.values(workspaceState.items)
     };
 
+    // Merge with what is persisted in storage so we never wipe old sessions.
+    const storedSessions = await this.readStoredSessions();
     const currentSessions = useSessionStore.getState().sessions;
-    const newSessions = { ...currentSessions, [session.id]: session };
+    const mergedSessions = { ...storedSessions, ...currentSessions, [session.id]: session };
+    const cappedSessions = this.capSessions(mergedSessions);
     
-    const summary: SessionSummary = {
-      id: session.id,
-      name: session.name,
-      createdAt: session.createdAt,
-      totalRequests: session.totalRequests,
-      totalSize: session.totalSize,
-      duration: session.duration
-    };
-    
-    const newSummaries = [summary, ...useSessionStore.getState().sessionSummaries].slice(0, MAX_SESSIONS);
-    
-    useSessionStore.setState({ 
-      sessions: newSessions, 
-      sessionSummaries: newSummaries,
+    useSessionStore.setState({
+      sessions: cappedSessions,
+      sessionSummaries: this.toSummaries(cappedSessions),
       activeSessionId: session.id
     });
     
     // Persist to storage
-    await this.persistSessions(newSessions);
+    await this.persistSessions(cappedSessions);
     
     return session;
   }
 
   static async deleteSession(sessionId: string): Promise<void> {
-    const sessions = useSessionStore.getState().sessions;
+    const storedSessions = await this.readStoredSessions();
+    const currentSessions = useSessionStore.getState().sessions;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { [sessionId]: _removed, ...newSessions } = sessions;
-    const newSummaries = useSessionStore.getState().sessionSummaries.filter((s: SessionSummary) => s.id !== sessionId);
+    const { [sessionId]: _removed, ...mergedSessions } = { ...storedSessions, ...currentSessions };
+    const cappedSessions = this.capSessions(mergedSessions);
     
-    useSessionStore.setState({ 
-      sessions: newSessions, 
-      sessionSummaries: newSummaries 
+    useSessionStore.setState({
+      sessions: cappedSessions,
+      sessionSummaries: this.toSummaries(cappedSessions)
     });
     
-    await this.persistSessions(newSessions);
+    await this.persistSessions(cappedSessions);
   }
 
   static async renameSession(sessionId: string, newName: string): Promise<void> {
-    const session = useSessionStore.getState().sessions[sessionId];
+    const storedSessions = await this.readStoredSessions();
+    const currentSessions = useSessionStore.getState().sessions;
+    const mergedSessions = { ...storedSessions, ...currentSessions };
+    const session = mergedSessions[sessionId];
     if (!session) return;
     
     const updatedSession = { ...session, name: newName, updatedAt: Date.now() };
-    const newSessions = { ...useSessionStore.getState().sessions, [sessionId]: updatedSession };
+    const finalSessions = { ...mergedSessions, [sessionId]: updatedSession };
+    const cappedSessions = this.capSessions(finalSessions);
     
-    const newSummaries = useSessionStore.getState().sessionSummaries.map((s: SessionSummary) =>
-      s.id === sessionId ? { ...s, name: newName } : s
-    );
-    
-    useSessionStore.setState({ sessions: newSessions, sessionSummaries: newSummaries });
-    await this.persistSessions(newSessions);
+    useSessionStore.setState({
+      sessions: cappedSessions,
+      sessionSummaries: this.toSummaries(cappedSessions)
+    });
+    await this.persistSessions(cappedSessions);
   }
 
   static async setActiveSession(sessionId: string | null): Promise<void> {
@@ -163,10 +158,44 @@ export class SessionService {
     useSessionStore.getState().setActiveSession(sessionId);
   }
 
+  private static async readStoredSessions(): Promise<Record<string, Session>> {
+    const result = await chrome.storage.local.get([STORAGE_KEY]);
+    const sessionsData = (result[STORAGE_KEY] as Session[] | undefined) ?? [];
+    const map: Record<string, Session> = {};
+    for (const session of sessionsData) {
+      map[session.id] = session;
+    }
+    return map;
+  }
+
+  private static capSessions(sessions: Record<string, Session>): Record<string, Session> {
+    const capped = Object.values(sessions)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, MAX_SESSIONS);
+    const map: Record<string, Session> = {};
+    for (const session of capped) {
+      map[session.id] = session;
+    }
+    return map;
+  }
+
+  private static toSummaries(sessions: Record<string, Session>): SessionSummary[] {
+    return Object.values(sessions)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((session) => ({
+        id: session.id,
+        name: session.name,
+        createdAt: session.createdAt,
+        totalRequests: session.totalRequests,
+        totalSize: session.totalSize,
+        duration: session.duration
+      }));
+  }
+
   private static async persistSessions(sessions: Record<string, Session>): Promise<void> {
     const sessionsArray = Object.values(sessions)
       .sort((a, b) => b.createdAt - a.createdAt)
-      .slice(0, 100);
+      .slice(0, MAX_SESSIONS);
     
     await chrome.storage.local.set({ [STORAGE_KEY]: sessionsArray });
   }

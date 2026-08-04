@@ -11,6 +11,9 @@ describe('SessionService', () => {
     useCaptureStore.setState({ status: 'idle', requests: {}, requestIds: [], totalSizeCaptured: 0 });
     useWorkspaceStore.setState({ items: {}, itemIds: [], isExporting: false });
     vi.clearAllMocks();
+    const getMock = chrome.storage.local.get as ReturnType<typeof vi.fn>;
+    getMock.mockReset();
+    getMock.mockResolvedValue({});
   });
 
   describe('loadSessions', () => {
@@ -92,6 +95,40 @@ describe('SessionService', () => {
       expect(session.workspaceItemIds).toEqual(['ws-1']);
       expect(session.workspaceItems).toHaveLength(1);
       expect(session.workspaceItems?.[0].id).toBe('ws-1');
+    });
+
+    it('should preserve previously stored sessions even when the store is empty', async () => {
+      const existing = createMockSession({ id: 'existing-1', name: 'Old session' });
+      const getMock = chrome.storage.local.get as ReturnType<typeof vi.fn>;
+      getMock.mockResolvedValue({ area_sessions: [existing] });
+
+      useCaptureStore.getState().addRequest(createMockRequest({ id: 'req-1' }));
+
+      const session = await SessionService.saveSession('New session');
+
+      const storedSessions = (chrome.storage.local.set as ReturnType<typeof vi.fn>).mock.calls[0][0]
+        .area_sessions as Array<{ id: string; name: string }>;
+      const storedIds = storedSessions.map(s => s.id);
+      expect(storedIds).toContain('existing-1');
+      expect(storedIds).toContain(session.id);
+      expect(useSessionStore.getState().sessions['existing-1']).toBeDefined();
+    });
+
+    it('should cap stored sessions at the maximum', async () => {
+      const stored = Array.from({ length: 100 }, (_, i) =>
+        createMockSession({ id: `old-${i}`, name: `Old ${i}`, createdAt: i })
+      );
+      const getMock = chrome.storage.local.get as ReturnType<typeof vi.fn>;
+      getMock.mockResolvedValue({ area_sessions: stored });
+
+      useCaptureStore.getState().addRequest(createMockRequest({ id: 'req-1' }));
+
+      const session = await SessionService.saveSession('New session');
+
+      const storedSessions = (chrome.storage.local.set as ReturnType<typeof vi.fn>).mock.calls[0][0]
+        .area_sessions as Array<{ id: string }>;
+      expect(storedSessions).toHaveLength(100);
+      expect(storedSessions.some(s => s.id === session.id)).toBe(true);
     });
   });
 
