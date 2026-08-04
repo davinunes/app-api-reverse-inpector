@@ -1,5 +1,5 @@
 import type { IExporter, ExportResult } from './ExportService';
-import type { CapturedRequest } from '../models';
+import type { CapturedRequest, WorkspaceItem } from '../models';
 import type { SettingsStoreState, WorkspaceStoreState, CaptureStoreState } from '../stores/StoreContracts';
 import { SanitizerService } from '../sanitizer/SanitizerService';
 import { getWorkspaceItemsWithRequests, sanitizeHeadersForExport } from './ExportHelpers';
@@ -13,10 +13,9 @@ export class JsonExporter implements IExporter {
     sanitizer: SanitizerService,
     settings: SettingsStoreState
   ): Promise<ExportResult> {
-    const items = getWorkspaceItemsWithRequests(
-      workspace,
-      captureStore
-    );
+    const items = getWorkspaceItemsWithRequests(workspace, captureStore);
+
+    const rankByIndex = this.computeCallOrder(items);
 
     const exportData = {
       exportedAt: new Date().toISOString(),
@@ -26,6 +25,7 @@ export class JsonExporter implements IExporter {
         id: item.id,
         title: item.title,
         order: item.order,
+        call_order: rankByIndex[request.id] ?? null,
         tags: item.tags ?? [],
         notes: item.notes ?? '',
         request: this.sanitizeRequestForExport(request, sanitizer, settings)
@@ -38,6 +38,17 @@ export class JsonExporter implements IExporter {
       filename: `area-export-${Date.now()}.json`,
       mimeType: 'application/json'
     };
+  }
+
+  private computeCallOrder(items: Array<{ item: WorkspaceItem; request: CapturedRequest }>): Record<string, number> {
+    const rank: Record<string, number> = {};
+    const sorted = [...items].sort(
+      (a, b) => (a.request.timing.startTime ?? 0) - (b.request.timing.startTime ?? 0)
+    );
+    sorted.forEach((entry, index) => {
+      rank[entry.request.id] = index + 1;
+    });
+    return rank;
   }
 
   private sanitizeRequestForExport(

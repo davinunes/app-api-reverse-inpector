@@ -142,6 +142,7 @@ describe('MergeService', () => {
       expect(result.groupCount).toBe(1);
       expect(result.groups[0].path).toBe('/users/:id');
       expect(result.groups[0].itemCount).toBe(2);
+      expect(result.groups[0].firstStartTime).toBe(1000);
     });
 
     it('should report itemCount and skip workspace items without a captured request', () => {

@@ -16,6 +16,7 @@ interface PendingGroup {
   path: string;
   url: string;
   sanitized: SanitizedRequest[];
+  firstStartTime?: number;
 }
 
 /**
@@ -45,17 +46,29 @@ export class MergeService {
       const method = request.method;
       const path = normalizePath(getPathKey(request.url));
       const key = `${method} ${path}`;
+      const startTime = request.timing?.startTime;
 
       const sanitized = SanitizerService.sanitizeRequest(request, settings);
       const existing = groups.get(key);
       if (existing) {
         existing.sanitized.push(sanitized);
+        if (startTime !== undefined && existing.firstStartTime === undefined) {
+          existing.firstStartTime = startTime;
+        } else if (startTime !== undefined && existing.firstStartTime !== undefined) {
+          existing.firstStartTime = Math.min(existing.firstStartTime, startTime);
+        }
       } else {
-        groups.set(key, { method, path, url: request.url, sanitized: [sanitized] });
+        groups.set(key, {
+          method,
+          path,
+          url: request.url,
+          sanitized: [sanitized],
+          firstStartTime: startTime
+        });
       }
     }
 
-    const groupResults: MergeEndpointGroup[] = Array.from(groups.values()).map((group) => {
+    const rawGroupResults = Array.from(groups.values()).map((group) => {
       const merged = SanitizerService.mergeSanitizedRequests(group.sanitized);
       return {
         method: group.method,
@@ -66,9 +79,25 @@ export class MergeService {
         responseSchema: merged.responseSchema ?? null,
         headers: merged.sanitizedHeaders,
         requestHeaders: merged.requestHeaders,
-        responseHeaders: merged.responseHeaders
+        responseHeaders: merged.responseHeaders,
+        firstStartTime: group.firstStartTime
       };
     });
+
+    // Assign call_order: the endpoint whose first call happened earlier gets a
+    // lower number (1 = called first). Groups without timing info sort last.
+    const ordered = rawGroupResults
+      .slice()
+      .sort((a, b) => (a.firstStartTime ?? Infinity) - (b.firstStartTime ?? Infinity));
+    const callOrderByIndex: Record<string, number> = {};
+    ordered.forEach((group, index) => {
+      callOrderByIndex[`${group.method} ${group.path}`] = index + 1;
+    });
+
+    const groupResults: MergeEndpointGroup[] = rawGroupResults.map((group) => ({
+      ...group,
+      call_order: callOrderByIndex[`${group.method} ${group.path}`]
+    }));
 
     return {
       groups: groupResults,

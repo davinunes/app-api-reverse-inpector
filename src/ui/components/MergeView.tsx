@@ -64,7 +64,7 @@ export const MergeView: React.FC = () => {
             <>
               <div style={styles.sidebar}>
                 <div style={styles.sidebarTitle}>Endpoints mesclados</div>
-                {result.groups.map((group, index) => {
+                {result.groups.map((group) => {
                   const key = `${group.method} ${group.path}`;
                   const isSelected = selectedKey === key;
                   return (
@@ -85,7 +85,7 @@ export const MergeView: React.FC = () => {
                         {group.method}
                       </span>
                       <span style={styles.sidebarItemLabel}>
-                        {index + 1}. {group.path}
+                        #{group.call_order ?? '-'} {group.path}
                       </span>
                       <span style={styles.groupCount}>{group.itemCount}</span>
                     </div>

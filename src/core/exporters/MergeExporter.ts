@@ -5,6 +5,19 @@ import { schemaNodeToOpenApi } from './schemaToOpenApi';
 
 export type MergeExportFormat = 'markdown' | 'json' | 'openapi' | 'curl';
 
+/**
+ * The merge groups already carry a `call_order` (assigned in MergeService,
+ * ordered by the timestamp of each group's first call). This sorts the groups
+ * by call_order so the exported endpoints appear in call order, with call_order 1
+ * being the first endpoint called.
+ */
+function orderedGroups(result: MergeResult): Array<MergeEndpointGroup & { call_order: number }> {
+  return result.groups
+    .slice()
+    .sort((a, b) => (a.call_order ?? 0) - (b.call_order ?? 0))
+    .map((group) => ({ ...group, call_order: group.call_order ?? 0 }));
+}
+
 export function exportMergeResult(result: MergeResult, format: MergeExportFormat): ExportResult {
   switch (format) {
     case 'json':
@@ -36,16 +49,19 @@ export function exportMergeResult(result: MergeResult, format: MergeExportFormat
 }
 
 function toJson(result: MergeResult): Record<string, unknown> {
+  const groups = orderedGroups(result);
   return {
     exportedAt: new Date().toISOString(),
     kind: 'merge',
     itemCount: result.itemCount,
     groupCount: result.groupCount,
-    groups: result.groups.map((group) => ({
+    groups: groups.map((group) => ({
+      call_order: group.call_order,
       method: group.method,
       path: group.path,
       url: group.url,
       itemCount: group.itemCount,
+      firstStartTime: group.firstStartTime ?? null,
       requestSchema: group.requestSchema ?? null,
       responseSchema: group.responseSchema ?? null,
       headers: group.headers
@@ -54,10 +70,11 @@ function toJson(result: MergeResult): Record<string, unknown> {
 }
 
 function toOpenApi(result: MergeResult): Record<string, unknown> {
+  const groups = orderedGroups(result);
   const paths: Record<string, Record<string, unknown>> = {};
   const schemas: Record<string, unknown> = {};
 
-  for (const group of result.groups) {
+  for (const group of groups) {
     const method = group.method.toLowerCase();
     const operationId = generateOperationId(group.method, group.path);
 
@@ -107,7 +124,8 @@ function toOpenApi(result: MergeResult): Record<string, unknown> {
 
     paths[group.path][method] = {
       operationId,
-      summary: `${group.method} ${group.path}`,
+      summary: `${group.method} ${group.path} (call_order: ${group.call_order})`,
+      description: `call_order: ${group.call_order} (first call at ${group.firstStartTime ?? 'unknown'})`,
       parameters,
       requestBody,
       responses
@@ -137,13 +155,18 @@ function toMarkdown(result: MergeResult): string {
   lines.push(`> Requisições: ${result.itemCount} • Endpoints mesclados: ${result.groupCount}`);
   lines.push('');
 
-  for (let i = 0; i < result.groups.length; i++) {
-    const group = result.groups[i];
+  const groups = orderedGroups(result);
 
-    lines.push(`## ${i + 1}. ${group.method} ${group.path}`);
+  for (const group of groups) {
+    lines.push(`## ${group.call_order}. ${group.method} ${group.path}`);
     lines.push('');
-    lines.push(`**URL de exemplo:** \`${group.url}\``);
-    lines.push(`**Requisições agrupadas:** ${group.itemCount}`);
+
+    const meta: string[] = [`**Requisições agrupadas:** ${group.itemCount}`];
+    if (group.firstStartTime !== undefined) {
+      meta.push(`**Primeira chamada:** ${new Date(group.firstStartTime).toLocaleString('pt-BR')}`);
+    }
+    meta.push(`**URL de exemplo:** \`${group.url}\``);
+    lines.push(...meta);
     lines.push('');
 
     if (Object.keys(group.headers).length > 0) {
@@ -179,6 +202,11 @@ function toMarkdown(result: MergeResult): string {
     lines.push('');
   }
 
+  if (groups.length === 0) {
+    lines.push('Nenhum endpoint mesclado.');
+    lines.push('');
+  }
+
   return lines.join('\n');
 }
 
@@ -190,9 +218,10 @@ function toCurl(result: MergeResult): string {
   lines.push(`# ${result.itemCount} requisições mescladas em ${result.groupCount} endpoint(s)`);
   lines.push('');
 
-  for (let i = 0; i < result.groups.length; i++) {
-    const group = result.groups[i];
-    lines.push(`# ${i + 1}. ${group.method} ${group.path}`);
+  const groups = orderedGroups(result);
+
+  for (const group of groups) {
+    lines.push(`# ${group.call_order}. ${group.method} ${group.path}`);
     lines.push(buildCurlCommand(group));
     lines.push('');
   }

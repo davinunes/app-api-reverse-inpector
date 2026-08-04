@@ -80,7 +80,45 @@ describe('JsonExporter', () => {
     const result = await exporter.export(makeWorkspace(), makeCapture(request), null as never, createMockSettings());
     const parsed = JSON.parse(result.content as string);
 
-    expect(parsed.items[0].request.response.status).toBe(200);
-    expect(parsed.items[0].request.schema).toBeDefined();
-  });
+     expect(parsed.items[0].request.response.status).toBe(200);
+     expect(parsed.items[0].request.schema).toBeDefined();
+   });
+
+   it('should include call_order based on request start time', async () => {
+     const earlyRequest = createMockRequest({
+       id: 'req-early',
+       url: 'https://api.example.com/users',
+       timing: { startTime: 1000, endTime: 1100, duration: 100 }
+     });
+     const lateRequest = createMockRequest({
+       id: 'req-late',
+       url: 'https://api.example.com/users',
+       timing: { startTime: 5000, endTime: 5100, duration: 100 }
+     });
+
+     const workspace: WorkspaceStoreState = {
+       items: {
+         'ws-late': { id: 'ws-late', requestId: 'req-late', title: 'late', order: 0 },
+         'ws-early': { id: 'ws-early', requestId: 'req-early', title: 'early', order: 1 }
+       },
+       itemIds: ['ws-late', 'ws-early'],
+       isExporting: false
+     };
+     const capture: CaptureStoreState = {
+       status: 'idle',
+       requests: { 'req-early': earlyRequest, 'req-late': lateRequest },
+       requestIds: ['req-late', 'req-early'],
+       totalSizeCaptured: 0
+     };
+
+     const result = await exporter.export(workspace, capture, null as never, createMockSettings());
+     const parsed = JSON.parse(result.content as string) as {
+       items: Array<{ id: string; call_order: number }>;
+     };
+
+     const early = parsed.items.find((i) => i.id === 'ws-early');
+     const late = parsed.items.find((i) => i.id === 'ws-late');
+     expect(early?.call_order).toBe(1);
+     expect(late?.call_order).toBe(2);
+   });
 });

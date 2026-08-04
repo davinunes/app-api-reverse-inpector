@@ -57,6 +57,8 @@ export interface MergeEndpointGroup {
   readonly headers: Readonly<Record<string, string>>;
   readonly requestHeaders?: Readonly<Record<string, string>>;
   readonly responseHeaders?: Readonly<Record<string, string>>;
+  readonly firstStartTime?: number;
+  readonly call_order?: number;
 }
 
 export interface MergeResult {

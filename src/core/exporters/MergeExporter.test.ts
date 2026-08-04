@@ -22,7 +22,11 @@ const makeResult = (): MergeResult => ({
       itemCount: 2,
       requestSchema: null,
       responseSchema: makeSchema(),
-      headers: { authorization: 'Bearer <SANITIZED>' }
+      headers: { authorization: 'Bearer <SANITIZED>' },
+      requestHeaders: { authorization: 'Bearer <SANITIZED>' },
+      responseHeaders: { 'content-type': 'application/json' },
+      firstStartTime: 1000,
+      call_order: 1
     },
     {
       method: 'POST',
@@ -31,7 +35,11 @@ const makeResult = (): MergeResult => ({
       itemCount: 1,
       requestSchema: makeSchema(),
       responseSchema: makeSchema(),
-      headers: { authorization: 'Bearer <SANITIZED>' }
+      headers: { authorization: 'Bearer <SANITIZED>' },
+      requestHeaders: { authorization: 'Bearer <SANITIZED>' },
+      responseHeaders: { 'content-type': 'application/json' },
+      firstStartTime: 2000,
+      call_order: 2
     }
   ]
 });
@@ -56,12 +64,22 @@ describe('MergeExporter', () => {
       kind: string;
       itemCount: number;
       groupCount: number;
-      groups: Array<{ method: string; path: string }>;
+      groups: Array<{ call_order: number; method: string; path: string }>;
     };
     expect(parsed.kind).toBe('merge');
     expect(parsed.itemCount).toBe(3);
     expect(parsed.groupCount).toBe(2);
+    expect(parsed.groups[0].call_order).toBe(1);
+    expect(parsed.groups[1].call_order).toBe(2);
     expect(parsed.groups[0]).toMatchObject({ method: 'GET', path: '/users/:id' });
+  });
+
+  it('orders endpoints by call_order (first call first) in markdown', () => {
+    const result = exportMergeResult(makeResult(), 'markdown');
+    const content = result.content as string;
+    const lines = content.split('\n').filter((l) => l.startsWith('## '));
+    expect(lines[0]).toBe('## 1. GET /users/:id');
+    expect(lines[1]).toBe('## 2. POST /users');
   });
 
   it('exports openapi spec reusing shared schema conversion', () => {
