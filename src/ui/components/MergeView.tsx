@@ -113,6 +113,8 @@ export const MergeView: React.FC = () => {
                       <SchemaTab
                         requestSchema={selectedGroup.requestSchema}
                         responseSchema={selectedGroup.responseSchema}
+                        requestHeaders={selectedGroup.requestHeaders}
+                        responseHeaders={selectedGroup.responseHeaders}
                       />
                     </div>
                   </>

@@ -55,6 +55,8 @@ export interface MergeEndpointGroup {
   readonly requestSchema: SchemaNode | null;
   readonly responseSchema: SchemaNode | null;
   readonly headers: Readonly<Record<string, string>>;
+  readonly requestHeaders?: Readonly<Record<string, string>>;
+  readonly responseHeaders?: Readonly<Record<string, string>>;
 }
 
 export interface MergeResult {

@@ -59,7 +59,9 @@ export class SanitizerService {
     return {
       requestSchema,
       responseSchema,
-      sanitizedHeaders: { ...sanitizedRequestHeaders, ...sanitizedResponseHeaders }
+      sanitizedHeaders: { ...sanitizedRequestHeaders, ...sanitizedResponseHeaders },
+      requestHeaders: sanitizedRequestHeaders,
+      responseHeaders: sanitizedResponseHeaders
     };
   }
 
@@ -111,10 +113,20 @@ export class SanitizerService {
       .map(s => s.sanitizedHeaders)
       .reduce((acc, headers) => ({ ...acc, ...headers }), {});
 
+    const mergedRequestHeaders = schemas
+      .map(s => s.requestHeaders ?? {})
+      .reduce((acc, headers) => ({ ...acc, ...headers }), {});
+
+    const mergedResponseHeaders = schemas
+      .map(s => s.responseHeaders ?? {})
+      .reduce((acc, headers) => ({ ...acc, ...headers }), {});
+
     return {
       requestSchema: mergedRequestSchema,
       responseSchema: mergedResponseSchema,
-      sanitizedHeaders: mergedHeaders
+      sanitizedHeaders: mergedHeaders,
+      requestHeaders: mergedRequestHeaders,
+      responseHeaders: mergedResponseHeaders
     };
   }
 

@@ -26,4 +26,6 @@ export interface SanitizedRequest {
   readonly requestSchema?: SchemaNode;
   readonly responseSchema?: SchemaNode;
   readonly sanitizedHeaders: Record<string, string>;
+  readonly requestHeaders?: Record<string, string>;
+  readonly responseHeaders?: Record<string, string>;
 }

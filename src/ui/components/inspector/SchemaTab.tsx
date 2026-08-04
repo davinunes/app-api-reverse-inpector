@@ -4,10 +4,32 @@ import type { SchemaNode } from '../../../core/schema/SchemaModels';
 interface SchemaTabProps {
   requestSchema: SchemaNode | null;
   responseSchema: SchemaNode | null;
+  requestHeaders?: Record<string, string> | null;
+  responseHeaders?: Record<string, string> | null;
 }
 
-export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSchema }) => {
+export const SchemaTab: React.FC<SchemaTabProps> = ({
+  requestSchema,
+  responseSchema,
+  requestHeaders,
+  responseHeaders
+}) => {
   const hasAnySchema = Boolean(requestSchema) || Boolean(responseSchema);
+
+  const renderHeaders = (headers: Record<string, string> | null | undefined) => {
+    const entries = Object.entries(headers ?? {});
+    if (entries.length === 0) return null;
+    return (
+      <div style={styles.headersContainer}>
+        {entries.map(([key, value]) => (
+          <div key={key} style={styles.headerRow}>
+            <span style={styles.headerKey}>{key}:</span>
+            <span style={styles.headerValue}>{value}</span>
+          </div>
+        ))}
+      </div>
+    );
+  };
 
   const renderNode = (node: SchemaNode, depth: number = 0, key: string = '', isRoot: boolean = false): React.ReactNode => {
     const indent = depth * 20;
@@ -95,23 +117,40 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
     );
   };
 
-  const renderSchemaSection = (title: string, schema: SchemaNode | null, emptyMessage: string) => (
-    <div style={styles.section}>
-      <div style={styles.sectionHeader}>
-        <span style={styles.sectionTitle}>{title}</span>
-        {!schema && <span style={styles.emptyBadge}>Sem dados</span>}
+  const renderSchemaSection = (
+    title: string,
+    schema: SchemaNode | null,
+    emptyMessage: string,
+    headers?: Record<string, string> | null
+  ) => {
+    const hasHeaders = headers ? Object.keys(headers).length > 0 : false;
+    return (
+      <div style={styles.section}>
+        <div style={styles.sectionHeader}>
+          <span style={styles.sectionTitle}>{title}</span>
+          {!schema && !hasHeaders && <span style={styles.emptyBadge}>Sem dados</span>}
+        </div>
+        <div style={styles.sectionContent}>
+          {schema ? (
+            <div style={styles.schemaContainer}>{renderNode(schema, 0, '', true)}</div>
+          ) : hasHeaders ? (
+            <>
+              <div style={styles.headersTitle}>Headers</div>
+              {renderHeaders(headers)}
+            </>
+          ) : (
+            <div style={styles.emptyContent}>{emptyMessage}</div>
+          )}
+        </div>
       </div>
-      <div style={styles.sectionContent}>
-        {schema ? (
-          <div style={styles.schemaContainer}>{renderNode(schema, 0, '', true)}</div>
-        ) : (
-          <div style={styles.emptyContent}>{emptyMessage}</div>
-        )}
-      </div>
-    </div>
-  );
+    );
+  };
 
-  if (!hasAnySchema) {
+  const hasAnyHeaders =
+    (requestHeaders && Object.keys(requestHeaders).length > 0) ||
+    (responseHeaders && Object.keys(responseHeaders).length > 0);
+
+  if (!hasAnySchema && !hasAnyHeaders) {
     return (
       <div style={styles.empty}>
         <p>Schema não disponível para esta requisição</p>
@@ -125,12 +164,14 @@ export const SchemaTab: React.FC<SchemaTabProps> = ({ requestSchema, responseSch
       {renderSchemaSection(
         'Request',
         requestSchema,
-        'Sem dados de requisição'
+        'Sem dados de requisição',
+        requestHeaders
       )}
       {renderSchemaSection(
         'Response',
         responseSchema,
-        'Sem resposta capturada'
+        'Sem resposta capturada',
+        responseHeaders
       )}
     </div>
   );
@@ -203,6 +244,36 @@ const styles: Record<string, React.CSSProperties> = {
     fontFamily: '"Monaco", "Menlo", "Ubuntu Mono", monospace',
     fontSize: '13px',
     lineHeight: '1.6'
+  },
+  headersContainer: {
+    backgroundColor: '#1e1e1e',
+    color: '#d4d4d4',
+    borderRadius: '8px',
+    padding: '12px 16px',
+    fontFamily: '"Monaco", "Menlo", "Ubuntu Mono", monospace',
+    fontSize: '12px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px'
+  },
+  headersTitle: {
+    fontSize: '12px',
+    fontWeight: 600,
+    color: '#80868b',
+    marginBottom: '8px'
+  },
+  headerRow: {
+    display: 'flex',
+    gap: '8px',
+    wordBreak: 'break-all'
+  },
+  headerKey: {
+    color: '#9cdcfe',
+    whiteSpace: 'nowrap'
+  },
+  headerValue: {
+    color: '#ce9178',
+    wordBreak: 'break-all'
   },
   node: {
     display: 'flex',

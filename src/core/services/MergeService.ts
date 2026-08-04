@@ -64,7 +64,9 @@ export class MergeService {
         itemCount: group.sanitized.length,
         requestSchema: merged.requestSchema ?? null,
         responseSchema: merged.responseSchema ?? null,
-        headers: merged.sanitizedHeaders
+        headers: merged.sanitizedHeaders,
+        requestHeaders: merged.requestHeaders,
+        responseHeaders: merged.responseHeaders
       };
     });
 
